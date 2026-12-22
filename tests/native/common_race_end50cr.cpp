@@ -12,6 +12,7 @@
 #include "original_ui_main_entry50kg.h"
 #include "original_race_constructor50la.h"
 #include "original_race_hud_scope50la.h"
+#include "original_race_pause_forward50la.h"
 #include "original_position_stats_adapter50la.h"
 #include "original_camera_session50kx.h"
 #include "../../platform/linux/native/original_application_aural50kg.h"
