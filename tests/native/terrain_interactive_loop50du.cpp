@@ -2310,7 +2310,12 @@ void Context::run() {
        const platform::WindowInput50DQ introNoKeys{};
        const auto introFrame=[&](std::size_t slot){
         if(s.fields.vehicle58==0u){
-         if(slot==0){composePacket(false,input);sampleController(true);}
+         // The countdown hold again: without it every one of these frames counts as a host
+         // menu, and a throttle held on a pad at the green light is ignored until let go.
+         if(slot==0){
+          platform::selectedControllerCountdownHold50KY=true;composePacket(false,input);
+          platform::selectedControllerCountdownHold50KY=false;sampleController(true);
+         }
          else if(slot>=originalAiHumanCount){composePacket(false,introNoKeys,slot);sampleController();}
         }
         require50DU(advanceFrame(slot),"live intro pod frame rejected");
