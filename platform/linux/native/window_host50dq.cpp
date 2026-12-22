@@ -598,6 +598,22 @@ bool WindowHost50DQ::create(const WindowHostRequest50DQ& r, WindowHostDiagnostic
         }
 #endif
         if (s.getAttribute(keys[i], values[i]) != 0) {
+#if !defined(__linux__)
+            // The absent-attachment case described above, on a Mesa driver under
+            // Wine: SDL's size query is the error, and the window is a good one.
+            if (keys[i] == glDepth || keys[i] == glStencil) {
+                using GetAttachment = void (*)(UInt, UInt, UInt, Int*);
+                using GetError = UInt (*)();
+                const auto getAttachment = reinterpret_cast<GetAttachment>(
+                    s.getProcAddress("glGetFramebufferAttachmentParameteriv"));
+                const auto getError = reinterpret_cast<GetError>(s.getProcAddress("glGetError"));
+                Int type = -1;
+                if (getAttachment && getError) {
+                    getAttachment(0x8ca9, keys[i] == glDepth ? 0x1801 : 0x1802, 0x8cd0, &type);
+                    if (getError() == 0 && type == 0) { *values[i] = 0; continue; }
+                }
+            }
+#endif
             std::fprintf(stderr,"native_window_attribute_get id=%d index=%zu\n",keys[i],i);
             return sdlFail(WindowHostError50DQ::AttributeFailure, "SDL_GL_GetAttribute");
         }
