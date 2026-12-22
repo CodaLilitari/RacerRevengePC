@@ -211,6 +211,11 @@ class Server(unittest.TestCase):
         self.assertEqual(unpack(picture)[:2], (64, 48))
         report, _ = self.client.call('run_scenario', driver='game_ai')
         self.assertTrue(report['you']['finished'])
+        self.client.call('session_start', driver='game_ai', laps=1, picture=False)
+        data, _ = self.client.call('session_autodrive', seconds=10, picture=False)
+        self.assertEqual((data['clock']['stopped_by'], data['line']['right_of_line_ft']), ('ticks', 0.0))  # nobody steered
+        self.assertGreater(data['you']['speed_mph'], 100)
+        self.client.call('session_stop')
         report, _ = self.client.call('run_scenario', max_seconds=5)
         self.assertEqual(report['ended_by'], 'time limit')
         report, _ = self.client.call('run_scenario', mode='practice', racers=2, laps=2)

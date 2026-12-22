@@ -186,7 +186,8 @@ class Tools:
             def watch(state):
                 call.progress(state['race'].get('seconds', 0) if 'race' in state else 0, message=driver.words(state, session.endless))
                 return call.cancelled
-            state = driver.drive(session, seconds, driver.LineDriver(orders), until=tuple(a.get('until') or ()) + ('finished', 'results'),
+            pilot = driver.Hands() if session.settings['driver'] == 'game_ai' else driver.LineDriver(orders)
+            state = driver.drive(session, seconds, pilot, until=tuple(a.get('until') or ()) + ('finished', 'results'),
                                  paced=a.get('real_time', False), watch=watch)
             state = {**state, 'events': session.events[begun:], 'clock': {**state['clock'], 'stepped': state['clock']['ticks'] - started}}
             return self.shown(state, a.get('picture', True), a.get('width', 640))
@@ -322,7 +323,7 @@ class Tools:
                     until=UNTIL_RULE, real_time={**SWITCH, 'description': 'Move at real speed, for someone watching the window. Default as fast as it can.'},
                     picture={**SWITCH, 'description': 'Include the picture afterwards. Default off.'}, width=WIDTH), act),
             ('session_autodrive', 'Hand over to the line follower', 'A simple driver follows the racing line for a while with your orders, then the race is held again. '
-             'Stops at the end of your race in any case.',
+             'Stops at the end of your race in any case. In a session with driver game_ai the game\'s own pilot flies on instead, and only the time and the stops count.',
              schema(seconds={'type': 'number', 'minimum': 0.1, 'maximum': 300, 'description': 'Game time. Default 10.'},
                     keep_right_ft={'type': 'number', 'minimum': -200, 'maximum': 200, 'description': 'Fly this far to the right of the racing line (negative: left), to pass or keep clear.'},
                     boost={'type': 'string', 'enum': ['auto', 'never'], 'description': 'auto boosts on straights while the engines are cool. Default auto.'},
