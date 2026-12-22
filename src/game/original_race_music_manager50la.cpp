@@ -5,6 +5,7 @@
 #include "original_pause_storage50la.h"
 #include "original_application_entities50la.h"
 #include "../../tests/native/original_race_constructor50la.h"
+#include "../../tests/native/original_race_world_join50la.h"
 #include "../../tests/native/original_race_hud_scope50la.h"
 #include "../../tests/native/original_camera_session50kx.h"
 #include "../../tests/native/race_music50ie_fixture.h"

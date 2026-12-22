@@ -5,6 +5,7 @@
 #include "../../platform/linux/native/test_results_input50pd.h"
 #include <cstdlib>
 #include "native_display_capacity50du.h"
+#include "original_native_collector_fifo50la.h"
 #include <exception>
 #include "../../platform/linux/native/original_ui_controller_navigation50la.h"
 #include "../../platform/linux/native/original_ui_main_exit_game50xg.h" // PC-NATIVE ADDITION (EXIT GAME)
