@@ -196,6 +196,8 @@ class Game:
         place = {i: n + 1 for n, i in enumerate(order)}
         out['race'] = {'course': r['course'], 'phase': self.phase(), 'countdown': round(r['count'], 2), 'seconds': round(r['seconds'], 3),
                        'laps': r['laps'], 'racers': len(r['pods']), 'paused': r['paused'], 'results': r['over'] > 30}
+        if r['over'] > 30:
+            out['standings'] = [{'place': n + 1, 'name': r['pods'][i]['name'], 'seconds': round(r['pods'][i]['finish'] or 999.0, 2)} for n, i in enumerate(order)]
         me = r['pods'][0]
         x, z, fx, fz = corner(me['s'])
         out['player'] = {'name': me['name'], 'place': place[0], 'laps_done': me['laps'], 'speed_mph': round(me['v'] / 1.46667, 1), 'damage': {'left': me['damage'], 'right': 0.0},

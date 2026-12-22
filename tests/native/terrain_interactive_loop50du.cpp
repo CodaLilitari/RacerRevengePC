@@ -709,10 +709,19 @@ void Context::run() {
     secondMainPollReported=true;
     std::cerr<<"original_ui_second_poll {\"phase\":\"enter\"}\n";
    }
-   if(platform::agent_bridge50RA::active())agent_state50RA::publishRace((sessionIndex+1)*1000u+introRace50CR,
-       platform::hostTrackCode50IM(selectedTrack),race,racerNames,track.roles.navigation.get(),
-       {.paused=sessionMenu.open()||originalMainApplication.animationPaused(),.resultsReady=humanResultsReady,
-        .resultsReplay=native_common_results50PD::state().replayActive});
+   if(platform::agent_bridge50RA::active()){
+    // The Results table stands over the race's replay (1AB520).
+    const bool results=native_common_results50PD::state().replayActive;
+    std::array<agent_state50RA::Standing,8> standings{};
+    if(results)for(std::size_t slot=0;slot<racerBank.count()&&slot<standings.size();++slot)racerBank.visit(slot,[&](){
+     const auto& rank=originalAiSession.rank[slot];
+     standings[slot]={lapContinuity.timing.timeCB8,lapContinuity.timing.valueCBC,rank.remainingCC4,
+         lapContinuity.state.vehicleCC8,static_cast<std::int32_t>(rank.placeCCC),(s.fields.impactFlagsCD8&1u)!=0u};});
+    agent_state50RA::publishRace((sessionIndex+1)*1000u+introRace50CR,
+        platform::hostTrackCode50IM(selectedTrack),race,racerNames,track.roles.navigation.get(),
+        {.paused=sessionMenu.open()||originalMainApplication.animationPaused(),.resultsReady=humanResultsReady||results,
+         .resultsReplay=results,.standings=results?standings.data():nullptr,.trackLength38=originalAiSession.trackLength38});
+   }
    stall_watchdog50DU::start();stall_watchdog50DU::mark("frame_poll");
    const bool polled=host.poll(hostInput,hostDiagnostic);
    stall_watchdog50DU::mark("frame_after_poll");

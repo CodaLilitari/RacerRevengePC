@@ -572,6 +572,16 @@ private:
             .key("paused").flag(r.paused).key("results").flag(r.resultsReady);
         if(r.resultsReplay)j.key("replay").flag(true);
         j.close('}');
+        if(r.resultsReady){
+            j.key("standings").open('[');
+            for(std::uint32_t place=1;place<=racers;++place)for(std::size_t i=0;i<racers;++i)if(r.rows[i].place==place){
+                j.open('{').key("place").whole(place).key("name").string(name(int(i)));
+                if(r.rows[i].retired||r.rows[i].wrecked)j.key("out").flag(true);
+                else j.key("seconds").real(r.rows[i].resultSeconds,2);
+                j.close('}');
+            }
+            j.close(']');
+        }
         if(!podsSeen_[0])return;
         j.key("player").open('{').key("name").string(name(0)).key("place").whole(row.place)
             .key("laps_done").whole(me.laps).key("speed_mph").real(mph(me.speed),1)

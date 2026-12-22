@@ -197,6 +197,10 @@ class Server(unittest.TestCase):
         report, _ = self.client.call('race_report')
         self.assertEqual((report['course'], report['racer'], len(report['you']['lap_times'])), ('Bantha Tracks (Test)', "Ark 'Bumpy' Roose (Test)", 2))
         self.assertEqual(report['finished'][report['you']['finish_place'] - 1]['seconds'], report['you']['finish_seconds'])
+        data, _ = self.client.call('session_step', seconds=10, until=['results'])
+        self.assertEqual((data['clock']['stopped_by'], [row['place'] for row in data['standings']]), ('results', [1, 2, 3, 4, 5, 6, 7, 8]))
+        report, _ = self.client.call('race_report')
+        self.assertEqual((len(report['standings']), 'finished' in report), (8, False))
         self.refused('can no longer be restarted', 'session_restart')
 
     def test_modes(self):
@@ -214,6 +218,7 @@ class Server(unittest.TestCase):
     def test_scenarios(self):
         report, picture = self.client.call('run_scenario', course='ra', laps=1.0, seed=3)
         self.assertEqual((report['ended_by'], report['seed'], report['game']), ('finish line', 3, 'closed, exit code 0'))
+        self.assertEqual(len(report['standings']), 8)
         self.assertEqual(unpack(picture)[:2], (64, 48))
         report, _ = self.client.call('run_scenario', driver='game_ai')
         self.assertTrue(report['you']['finished'])

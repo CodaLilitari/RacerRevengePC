@@ -58,6 +58,7 @@ struct RaceRow {
     bool finished=false,wrecked=false,limping=false;
     std::uint32_t wreckedBy=0xffffffffu;
     double finishSeconds=0.0;
+    double resultSeconds=0.0;               // while the Results are up: the time their table shows
 };
 struct Race {
     std::uint64_t serial=0;                 // changes when another race is loaded or restarted

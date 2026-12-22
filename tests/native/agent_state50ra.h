@@ -49,7 +49,34 @@ inline void publishPod(std::size_t slot,const Frame& s,const Bindings& bindings,
     agent::publish(slot,pod);
 }
 
-struct RaceView {bool paused=false,resultsReady=false,resultsReplay=false;};
+// What the Results table reads of one racer.
+struct Standing {
+    float timeCB8=0.f,gapCBC=0.f,remainingCC4=0.f;
+    std::uint32_t lapCC8=0;std::int32_t placeCCC=0;
+    bool finished=false;
+};
+struct RaceView {
+    bool paused=false,resultsReady=false,resultsReplay=false;
+    const Standing* standings=nullptr;      // one for each racer, while the Results are up
+    float trackLength38=0.f;
+};
+// The times the table shows, by its own rule (1B0BB0, original_results104_roster_page50la.cpp):
+// a racer still on the course gets the leader's time, first projected to the whole
+// distance if the leader is out there too, plus its own gap CBC.
+inline void resultTimes(agent::Race& out,const RaceView& view) noexcept {
+    std::uint32_t leader=out.racerCount;
+    for(std::uint32_t r=0;r<out.racerCount;++r)if(view.standings[r].placeCCC==1)leader=r;
+    if(leader==out.racerCount)return;
+    const auto& first=view.standings[leader];
+    double time=first.timeCB8;
+    const double total=double(view.trackLength38)*out.lapTarget;
+    const double flown=double(first.lapCC8)*view.trackLength38+(view.trackLength38-first.remainingCC4);
+    if(!first.finished)time=total>0.0&&flown>0.0?time*total/flown:0.0;
+    for(std::uint32_t r=0;r<out.racerCount;++r){
+        const auto& racer=view.standings[r];out.rows[r].place=static_cast<std::uint32_t>(std::max(0,racer.placeCCC));
+        out.rows[r].resultSeconds=racer.finished?racer.timeCB8:r==leader?time:time+racer.gapCBC;
+    }
+}
 
 // Before each poll of the race loop. serial changes with every loaded or
 // restarted race; the racing line is copied once for each.
@@ -76,6 +103,7 @@ inline void publishRace(std::uint64_t serial,const char* course,const race_sessi
             row.wrecked=wreck.destroyed;row.limping=wreck.limping;row.wreckedBy=wreck.attackerD30;
         }
     }
+    if(view.standings)resultTimes(out,view);
     if(agent::lineSerial()!=serial&&navigation&&navigation->ai.count&&navigation->ai.nodes.data()){
         const auto& graph=navigation->ai;
         const auto* gates=graph.gatesPrepared?graph.gates.data():nullptr;

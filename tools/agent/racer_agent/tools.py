@@ -77,6 +77,8 @@ def brief(state, endless=False, near=300, nodes=7):
         close = [r for r in state.get('rivals', []) if abs(r['ahead_ft']) <= near and abs(r['right_ft']) <= near and not r.get('wrecked')]
         if close:
             out['close_rivals'] = [{k: r[k] for k in ('name', 'ahead_ft', 'right_ft', 'speed_mph')} for r in sorted(close, key=lambda r: abs(r['ahead_ft']) + abs(r['right_ft']))[:4]]
+        if 'standings' in state:
+            out['standings'] = state['standings']
     if state.get('events'):
         out['events'] = state['events'][-20:]
     return out
@@ -275,8 +277,10 @@ class Tools:
                     call.progress(state['race'].get('seconds', 0) if 'race' in state else 0, limit, driver.words(state, session.endless))
                     return call.cancelled or flown(state)
                 state = driver.drive(session, limit, driver.Hands() if pilot == 'game_ai' else None, watch=watch)
-                out = report(session, state)
-                out['ended_by'] = 'laps flown' if flown(state) else ending(state) or ('cancelled' if call.cancelled else 'time limit')
+                ended_by = 'laps flown' if flown(state) else ending(state) or ('cancelled' if call.cancelled else 'time limit')
+                if mode == 'race' and ended_by in ('finish line', 'wrecked', 'engine lost'):
+                    state = session.send(f'step {round(30 * game.TICKS_PER_SECOND)} until=results', timeout=900)  # the final table
+                out = {**report(session, state), 'ended_by': ended_by}
                 last = self.picture(a.get('width', 640))
             finally:
                 closed = session.stop()
@@ -344,7 +348,8 @@ class Tools:
             ('session_map', 'Course map', 'The course from above with every pod on it.',
              schema(numbers={**SWITCH, 'description': 'Also return the racing line as numbers. Default off.'}), read),
             ('session_restart', 'Start the race again', 'The same race again from the start, without loading, for as long as it is not over yet.', schema(hold_at=hold, picture=SWITCH), act),
-            ('race_report', 'Race report', 'Lap times, places, damage, wrecks and the finishing order so far.', no, read),
+            ('race_report', 'Race report', 'Lap times, places, damage, wrecks and the finishing order so far. The full table is there once the results '
+             'are up, about four seconds after your finish (session_step with until results).', no, read),
             ('session_logs', "The game's log", 'The end of the log of this session.',
              schema(lines={'type': 'integer', 'minimum': 1, 'maximum': 400}, contains={'type': 'string', 'description': 'Only lines with this text.'}), read),
             ('session_stop', 'Stop', 'Closes the game of this session.', no, act),
@@ -381,7 +386,8 @@ def report(session, state):
         'phase': race.get('phase'), 'race_seconds': race.get('seconds'), 'laps': None if session.endless else race.get('laps'),
         'you': {k: me[k] for k in ('place', 'laps_done', 'lap_times', 'race_seconds', 'finished', 'finish_place', 'finish_seconds', 'wrecked', 'engine_lost', 'damage')
                 if k in me and not (k == 'engine_lost' and not me[k])},
-        'finished': [{'place': e['place'], 'name': e['name'], 'seconds': e['seconds']} for e in finishes],
+        **({'standings': state['standings']} if 'standings' in state else
+           {'finished': [{'place': e['place'], 'name': e['name'], 'seconds': e['seconds']} for e in finishes]}),
         'wrecks': [{k: e[k] for k in ('name', 'by_name', 'race_seconds') if k in e} for e in session.events if e['event'] == 'wreck'],
         'your_hits': [{k: e[k] for k in ('side', 'damage', 'race_seconds')} for e in session.events if e['event'] == 'hit'],
         'your_places': [e['to'] for e in session.events if e['event'] == 'place'],
