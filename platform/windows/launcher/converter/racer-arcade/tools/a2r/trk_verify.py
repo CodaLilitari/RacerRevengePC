@@ -58,17 +58,34 @@ def strict_spline_check(data, nodes):
             if not NUM.match(n[k]): problems.append('%s=%s' % (k, n[k]))
         for c in n['Position'].split(','):
             if not NUM.match(c): problems.append('Position %s' % c)
-    # graph: one loop through every node back to 0
+    # graph: one loop back to 0, and every branch leaves it at a fork (Next1) and rejoins it
     seen = set(); i = 0
     while i not in seen:
         seen.add(i); i = int(nodes[i]['Next0'])
-    if len(seen) != len(nodes) or i != 0: problems.append('Next0 graph is not one loop through all nodes')
+    if i != 0: problems.append('Next0 graph is not one loop back to node 0')
+    for first in [int(n['Next1']) for n in nodes if 'Next1' in n]:
+        i = first; branch = set()
+        while i not in seen and i not in branch:
+            branch.add(i); i = int(nodes[i]['Next0'])
+        if i in branch: problems.append('branch from node %d never rejoins the loop' % first)
+        seen |= branch
+    if len(seen) != len(nodes): problems.append('%d nodes are on neither the loop nor a branch' % (len(nodes) - len(seen)))
     return problems
 
 
-def gate(P, j, prev, left_w, right_w):
+def neighbours(nodes):
+    """-> (next node, previous node) per node. A branch's first node follows the fork that names it in Next1;
+    where a branch rejoins, the previous node is the one on the main loop."""
+    prev = {}
+    for key in ('Next0', 'Next1'):
+        for i, n in enumerate(nodes):
+            if key in n: prev.setdefault(int(n[key]), i)
+    return [int(n['Next0']) for n in nodes], prev
+
+
+def gate(P, j, nxt, prev, left_w, right_w):
     """Port gates(): bisector of forward/backward rotated about up; returns (left pt, right pt)."""
-    cur = P[j]; nxt = P[(j + 1) % len(P)]; prv = P[prev]
+    cur = P[j]; nxt = P[nxt]; prv = P[prev]
     f = nxt - cur; f[1] = 0; f /= np.linalg.norm(f)
     b = prv - cur; b[1] = 0; b /= np.linalg.norm(b)
     ang = math.acos(max(-1.0, min(1.0, float(f @ b))))
@@ -92,7 +109,7 @@ def revenge_grid(P, mtw, nodes):
     prev = [i for i in range(K) if int(nodes[i]['Next0']) == 0][0]
     lw = float(nodes[0]['LeftTrackWidth']) + mtw / 2
     rw = float(nodes[0]['RightTrackWidth']) + mtw / 2
-    g10, g20 = gate(P, 0, prev, lw, rw)
+    g10, g20 = gate(P, 0, int(nodes[0]['Next0']), prev, lw, rw)
     cur = P[0]
     heading = cur - P[prev]; heading /= np.linalg.norm(heading)
     lat = [(g - cur) / np.linalg.norm(g - cur) for g in (g10, g20)]
@@ -272,10 +289,10 @@ def render_geometry(code, root, vis, col_items, sp, man):
             if a and b2:
                 g.line([a, b2], fill=(255, 235, 0), width=3)
         tw = float(tr['TrackWidth'])
-        prev = {int(n['Next0']): i for i, n in enumerate(nodes)}
+        nxt, prev = neighbours(nodes)
         for j in range(len(SP)):
             lw = float(nodes[j]['LeftTrackWidth']) + tw / 2; rw = float(nodes[j]['RightTrackWidth']) + tw / 2
-            a, b2 = gate(SP, j, prev[j], lw, rw)
+            a, b2 = gate(SP, j, nxt[j], prev[j], lw, rw)
             q = pr(np.array([a, b2]) + np.array([0, 1.0, 0]))
             if q[0] and q[1]:
                 g.line(q, fill=(255, 140, 0), width=2)
@@ -381,7 +398,7 @@ def verify(code, root=None):
         for p_ in pr: bad(nm + ': ' + p_)
         sp[kind] = (tr, nodes, P, spline_stats(tr, nodes, P))
         sp[kind][3]['bytes'] = len(files[nm])
-    ok('splines pass the port reader limits (<=256 nodes, <=64 KB, number syntax, one closed Next0 loop)')
+    ok('splines pass the port reader limits (<=256 nodes, <=64 KB, number syntax, one closed Next0 loop, branches rejoin it)')
     # scene
     scb = trk_binparam.decode(files['tracks' + BS + code + '.scb'])
     d = dict(scb)
@@ -477,10 +494,10 @@ def draw(code, root, col_items, sp, d, grid, gates, man, ):
             tr, nodes, P, st = sp[kind]
             tw = float(tr['TrackWidth'])
             K = len(P)
-            prev = {int(n['Next0']): i for i, n in enumerate(nodes)}
+            nxt, prev = neighbours(nodes)
             for j in range(K):
                 lw = float(nodes[j]['LeftTrackWidth']) + tw / 2; rw = float(nodes[j]['RightTrackWidth']) + tw / 2
-                a, b2 = gate(P, j, prev[j], lw, rw)
+                a, b2 = gate(P, j, nxt[j], prev[j], lw, rw)
                 g.line([tp(a), tp(b2)], fill=colr, width=1)
                 if detail:
                     g.ellipse([tp(a)[0] - 2, tp(a)[1] - 2, tp(a)[0] + 2, tp(a)[1] + 2], fill=(0, 255, 0))
