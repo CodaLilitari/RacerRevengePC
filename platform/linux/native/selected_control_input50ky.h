@@ -233,22 +233,6 @@ inline bool composeSelectedControllerPacket50KY(const SelectedControlInput50KY& 
         latch={};latch.deviceSeen=seen;out=packet;return true;
     }
     if(input.instanceId<0){receipt.status=SelectedControllerStatus50KY::invalidSnapshot;return false;}
-    if(latch.instanceId!=input.instanceId){
-        const bool first=!latch.deviceSeen;
-        latch.instanceId=input.instanceId;latch.deviceSeen=true;latch.armed=first;
-        latch.maskOnResume=false;latch.masked={};
-    }
-    if(!enabled){
-        if(interrupted){latch.armed=false;latch.maskOnResume=false;latch.masked={};}
-        else if(!countdownHold)latch.maskOnResume=true;
-        receipt.status=SelectedControllerStatus50KY::releasedInactive;out=packet;return true;
-    }
-    for(auto button:input.buttons)if(button>1){receipt.status=SelectedControllerStatus50KY::invalidSnapshot;return false;}
-    if(input.axes[4]<0||input.axes[5]<0){receipt.status=SelectedControllerStatus50KY::invalidSnapshot;return false;}
-    if(!latch.armed){
-        latch.armed=!selectedControllerHeld50KY(input);
-        if(!latch.armed){receipt.status=SelectedControllerStatus50KY::awaitingNeutral;out=packet;return true;}
-    }
     // Array index is an original descriptor; values are SDL2 public button IDs.
     //4/5 are triggers and therefore sampled from axes below. GUIDE has no
     //original action identity and stays solely with the host/operating system.
@@ -260,13 +244,36 @@ inline bool composeSelectedControllerPacket50KY(const SelectedControlInput50KY& 
     physical[4]=controllerTriggerByte50KY(input.axes[4]);physical[5]=controllerTriggerByte50KY(input.axes[5]);
     for(unsigned i=0;i<16;++i)if(layout.buttons[i]>=0)values[i]=physical[layout.buttons[i]];
     // Buttons held across a host menu are ignored until released (no edge).
-    if(latch.maskOnResume){
-        for(unsigned code=0;code<16;++code)latch.masked[code]=values[code]>=26;
-        latch.maskOnResume=false;
+    const auto maskHeldFromMenu=[&]() noexcept {
+        if(latch.maskOnResume){
+            for(unsigned code=0;code<16;++code)latch.masked[code]=values[code]>=26;
+            latch.maskOnResume=false;
+        }
+        for(unsigned code=0;code<16;++code)if(latch.masked[code]){
+            if(values[code]>=26)values[code]=0;else latch.masked[code]=false;
+        }
+    };
+    if(latch.instanceId!=input.instanceId){
+        const bool first=!latch.deviceSeen;
+        latch.instanceId=input.instanceId;latch.deviceSeen=true;latch.armed=first;
+        latch.maskOnResume=false;latch.masked={};
     }
-    for(unsigned code=0;code<16;++code)if(latch.masked[code]){
-        if(values[code]>=26)values[code]=0;else latch.masked[code]=false;
+    if(!enabled){
+        if(interrupted){latch.armed=false;latch.maskOnResume=false;latch.masked={};}
+        else if(!countdownHold)latch.maskOnResume=true;
+        // The world runs again after a menu, though controls wait for the green
+        // light: settle here which buttons are left over from that menu, so one
+        // pressed during the countdown counts at GO.
+        else maskHeldFromMenu();
+        receipt.status=SelectedControllerStatus50KY::releasedInactive;out=packet;return true;
     }
+    for(auto button:input.buttons)if(button>1){receipt.status=SelectedControllerStatus50KY::invalidSnapshot;return false;}
+    if(input.axes[4]<0||input.axes[5]<0){receipt.status=SelectedControllerStatus50KY::invalidSnapshot;return false;}
+    if(!latch.armed){
+        latch.armed=!selectedControllerHeld50KY(input);
+        if(!latch.armed){receipt.status=SelectedControllerStatus50KY::awaitingNeutral;out=packet;return true;}
+    }
+    maskHeldFromMenu();
     // Start is owned by the explicitly labeled native host pause/menu edge,
     // never by an invented original pause callback. Keep it out of gameplay.
     values[9]=0;

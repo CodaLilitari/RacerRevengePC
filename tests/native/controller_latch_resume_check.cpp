@@ -86,6 +86,24 @@ int main(){
             r.pad.buttons[sdlY]=0;
             need(r.frame(true,false,false)==SelectedControllerStatus50KY::live&&!down(r.packet),"Triangle release");
         }
+        { // 6. A menu closes into the countdown (Pause, Restart Race): a press made
+          // during the countdown is live at green, one left over from the menu is not.
+            Rig r;need(r.frame(true,false,false)==SelectedControllerStatus50KY::live,"racing");
+            r.frame(false,false,false);                                     // menu open
+            for(int i=0;i<5;++i)r.frame(false,false,true);                  // countdown
+            r.pad.buttons[sdlA]=1;
+            for(int i=0;i<30;++i)r.frame(false,false,true);
+            need(r.frame(true,false,false)==SelectedControllerStatus50KY::live&&
+                r.packet.bytes[crossPressure]==255,"pressed during the countdown: live at green");
+            Rig held;held.frame(true,false,false);held.pad.buttons[sdlA]=1;
+            held.frame(false,false,false);                                  // pressed in the menu
+            for(int i=0;i<30;++i)held.frame(false,false,true);
+            need(held.frame(true,false,false)==SelectedControllerStatus50KY::live&&
+                held.packet.bytes[crossPressure]==0,"held since the menu: still ignored at green");
+            held.pad.buttons[sdlA]=0;held.frame(true,false,false);held.pad.buttons[sdlA]=1;
+            need(held.frame(true,false,false)==SelectedControllerStatus50KY::live&&
+                held.packet.bytes[crossPressure]==255,"and works again once let go");
+        }
         std::printf("controller latch checks=%u passed\n",checks);
         return 0;
     }catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());return 1;}
