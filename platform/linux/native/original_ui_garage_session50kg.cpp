@@ -1,3 +1,4 @@
+#include "../../../src/game/host_time_source50ra.h"
 #include "../../../src/game/original_loading_manager33050la.h"
 #include <cstdio>
 #include "original_ui_garage_draw_contribution50kg.h"
@@ -2318,8 +2319,8 @@ void Application::prepareGarageCareerResources1D1950(Frontend& frontend,
     // drain occurs here. An already measured receipt cannot be overwritten.
     struct ColdSpan {
         rr::platform::OriginalUiFrontendColdInterval50KG& out;bool active=false;
-        void start()noexcept{active=true;out.measured=true;out.begin=std::chrono::steady_clock::now();}
-        ~ColdSpan(){if(active){out.end=std::chrono::steady_clock::now();
+        void start()noexcept{active=true;out.measured=true;out.begin=rr::game::HostTimeSource50RA::now();}
+        ~ColdSpan(){if(active){out.end=rr::game::HostTimeSource50RA::now();
             const auto n=std::chrono::duration_cast<std::chrono::nanoseconds>(out.end-out.begin).count();
             out.nanoseconds=n>0?static_cast<std::uint64_t>(n):0;}}
     } interval{cold};

@@ -1,3 +1,4 @@
+#include "../../../src/game/host_time_source50ra.h"
 #include "../../../src/game/original_options_mutation_interlock50kg.h"
 #include "original_ui_garage_draw_contribution50kg.h"
 #include "original_ui_garage_session50kg.h"
@@ -1505,9 +1506,9 @@ struct OriginalUiFrontend50KG::Storage {
     bool drainBankWork(Diagnostic& d,OriginalUiFrontendWorkObservation50KG& observation) noexcept {
         // Observation only. Keep genuine completion waits in the active stall
         // budget; they are never merged into the bank-publication receipt.
-        observation.measured=true;observation.begin=std::chrono::steady_clock::now();
+        observation.measured=true;observation.begin=rr::game::HostTimeSource50RA::now();
         const bool okay=renderer&&renderer->finishSubmittedWork(d.renderer)&&d.renderer.submittedWorkCompleted;
-        observation.end=std::chrono::steady_clock::now();
+        observation.end=rr::game::HostTimeSource50RA::now();
         observation.nanoseconds=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
             observation.end-observation.begin).count());
         return okay;
@@ -1518,9 +1519,9 @@ struct OriginalUiFrontend50KG::Storage {
         // The renderer performs its cold immutable-bank alpha scan here.
         // Prerequisite checks, GPU completion, source callbacks, ordinary
         // update/render/swap and logging are outside this exact interval.
-        coldInterval.measured=true;coldInterval.begin=std::chrono::steady_clock::now();
+        coldInterval.measured=true;coldInterval.begin=rr::game::HostTimeSource50RA::now();
         const bool okay=renderer->bindOriginalUiTextures(textures,gpu,d.renderer);
-        coldInterval.end=std::chrono::steady_clock::now();
+        coldInterval.end=rr::game::HostTimeSource50RA::now();
         coldInterval.nanoseconds=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
             coldInterval.end-coldInterval.begin).count());
         return okay;
@@ -1640,14 +1641,14 @@ struct OriginalUiFrontend50KG::Storage {
         m.reset();return true;
     }
     bool prepareDestination(Route target,OriginalUiFrontendInputReceipt50KG& receipt,Diagnostic& d,std::uint32_t prospectiveMode=0) noexcept {
-        receipt.coldInterval.measured=true;receipt.coldInterval.begin=std::chrono::steady_clock::now();
+        receipt.coldInterval.measured=true;receipt.coldInterval.begin=rr::game::HostTimeSource50RA::now();
         const bool okay=build(pending,target,d,prospectiveMode);
         if(!okay){
             d.preparationStatus=d.status; // Preserve actual failed cold stage before public unavailable mapping.
             Diagnostic cleanup;
             if(!release(pending,cleanup)){d.gpu=cleanup.gpu;fault(d,Status::cleanup);}
         }
-        receipt.coldInterval.end=std::chrono::steady_clock::now();
+        receipt.coldInterval.end=rr::game::HostTimeSource50RA::now();
         const auto elapsed=std::chrono::duration_cast<std::chrono::nanoseconds>(receipt.coldInterval.end-receipt.coldInterval.begin).count();
         receipt.coldInterval.nanoseconds=elapsed>0?static_cast<std::uint64_t>(elapsed):0;
         return okay;
@@ -2833,11 +2834,11 @@ Status OriginalUiFrontend50KG::commitDeferred(VehicleWindowGl50DS& renderer,
         if(s->garageTextureDraw||!s->garageBankCurrent()||s->ownsLightManager())
             return s->fault(d,Status::cleanup,0x2A3B04);
         s->garageOperation=Storage::GarageOperation::none;
-        receipt.coldInterval.measured=true;receipt.coldInterval.begin=std::chrono::steady_clock::now();
+        receipt.coldInterval.measured=true;receipt.coldInterval.begin=rr::game::HostTimeSource50RA::now();
         const bool prepared=s->build(s->pending,{9,1},d,2)&&s->pending->tournament&&
             s->pending->garageReturnOrigin==s->active->garage&&s->pending->prepared()&&
             renderer.bindOriginalUiTextures(*s->pending->textures(),*s->pending->gpu,d.renderer);
-        receipt.coldInterval.end=std::chrono::steady_clock::now();
+        receipt.coldInterval.end=rr::game::HostTimeSource50RA::now();
         receipt.coldInterval.nanoseconds=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
             receipt.coldInterval.end-receipt.coldInterval.begin).count());
         if(!prepared)return s->fault(d,d.status==Status::ok?Status::session:d.status,d.sourcePC);
@@ -2894,11 +2895,11 @@ Status OriginalUiFrontend50KG::commitDeferred(VehicleWindowGl50DS& renderer,
         s->garageRestoration=std::move(s->active);s->active=std::move(s->pending);s->bank=s->garageRestoration.get();
         s->queued=false;s->queue={};s->frameRendered=false;s->frameSubmitted=false;s->renderedUpdate=s->updates;
         s->active->garageEntryAttempted=true;s->garageOperation=Storage::GarageOperation::entry;
-        receipt.coldInterval.measured=true;receipt.coldInterval.begin=std::chrono::steady_clock::now();
+        receipt.coldInterval.measured=true;receipt.coldInterval.begin=rr::game::HostTimeSource50RA::now();
         auto& frontend=*s->garageDestinationFrontend;
         const bool loaded=frontend.materialApplicationOwner->loadPreparedGarageManager1D1950(
             frontend,s->cold.fonts,s->active->garage,d.garageRuntime,d.garageDetail);
-        receipt.coldInterval.end=std::chrono::steady_clock::now();
+        receipt.coldInterval.end=rr::game::HostTimeSource50RA::now();
         receipt.coldInterval.nanoseconds=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
             receipt.coldInterval.end-receipt.coldInterval.begin).count());
         s->garageOperation=Storage::GarageOperation::none;

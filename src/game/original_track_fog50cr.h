@@ -33,6 +33,7 @@
 #include "../assets/import_world48f.h"
 #include "../assets/original_parameter_lookup50cr.h"
 #include "../assets/track_start50ad.h"
+#include "host_time_source50ra.h"
 #include "original_camera_start_effects.h"
 #include "original_race_fog_far50nf.h"
 #include "original_zone_fog_overlap50cr.h"
@@ -390,7 +391,7 @@ public:
     }
     // Application250: uncapped seconds between updates; the first is 0 (140D70).
     float sampleElapsed250() noexcept {
-        const auto now=std::chrono::steady_clock::now();
+        const auto now=HostTimeSource50RA::now();
         float seconds=0.f;
         if(clockStarted_&&now>last250_)seconds=std::chrono::duration<float>(now-last250_).count();
         last250_=now;clockStarted_=true;

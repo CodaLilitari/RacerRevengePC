@@ -1,4 +1,5 @@
 #pragma once
+#include "host_time_source50ra.h"
 #include "lap_event_random50id.h"
 #include <chrono>
 #include <cstdint>
@@ -10,7 +11,7 @@ namespace rr::game {
 // wall time, not a claim to reproduce the original console's sampled values.
 // Use ONE backend for source101A50 callers, including Dax's shared lazy seed.
 struct HostMonotonicClock50ID {
-    std::chrono::steady_clock::time_point epoch=std::chrono::steady_clock::now();
+    std::chrono::steady_clock::time_point epoch=HostTimeSource50RA::now();
     std::uint64_t lastNanoseconds=0;
 };
 // Shared HOST nanosecond-to49J numeric projection. Neither this nor its
@@ -39,7 +40,7 @@ inline bool hostNanosecondsToSourceTimestamp50ID(std::uint64_t nanoseconds,
 inline bool sampleHostClockQuantization50ID(HostMonotonicClock50ID& clock,
     ClockQuantization49J& output) noexcept {
     const auto elapsed=std::chrono::duration_cast<std::chrono::nanoseconds>(
-        std::chrono::steady_clock::now()-clock.epoch).count();
+        HostTimeSource50RA::now()-clock.epoch).count();
     if(elapsed<0)return false;
     const auto ns=static_cast<std::uint64_t>(elapsed);
     ClockQuantization49J next{};
