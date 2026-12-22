@@ -249,7 +249,8 @@ class Game:
             elif word == 'capture':
                 width, height = min(64, int(rest[0]) if rest else 64), 48
                 name = f'frame-{number}.ppm'
-                (self.mail / name).write_bytes(b'P6\n%d %d\n255\n' % (width, height) + bytes((x * 4 + y * c) % 256 for y in range(height) for x in range(width) for c in range(3)))
+                dark = self.race and 30 < self.race['over'] < 90  # the results fade in, as in the game
+                (self.mail / name).write_bytes(b'P6\n%d %d\n255\n' % (width, height) + bytes(0 if dark else (x * 4 + y * c) % 256 for y in range(height) for x in range(width) for c in range(3)))
                 extra['frame'] = {'file': name, 'width': width, 'height': height}
             elif word == 'line':
                 gap = SIDE / PER_SIDE

@@ -28,13 +28,14 @@ Every session is private: its own save, muted unless asked, in a window that doe
 keyboard. The player's own game, save and settings are never touched. One session runs at a time."""
 
 LARGEST_PICTURE = 640_000  # bytes of PNG; the Claude app refuses a tool result of more than 1 MB
+RESULTS_FADE = 1.2  # seconds: the results open on a dark screen, and the table takes this long to show
 
 UNTIL = ['lap', 'hit', 'place', 'wreck', 'knockout', 'finish', 'finished', 'results', 'countdown', 'racing', 'race', 'menu', 'settled']
 SWITCH = {'type': 'boolean'}
 UNTIL_RULE = {'type': 'array', 'maxItems': 8, 'items': {'type': 'string', 'enum': UNTIL},
               'description': 'Stop early at any of these: lap (you completed one), hit (0.05 more damage on a side), place (yours changed for half a second), '
-                             'wreck (yours), knockout (a rival wrecked), finish or finished (your race is over), results, countdown, racing (green light), '
-                             'race or menu (what is on screen), settled (a menu takes input).'}
+                             'wreck (yours), knockout (a rival wrecked), finish or finished (your race is over), results (a picture shows them a second later), '
+                             'countdown, racing (green light), race or menu (what is on screen), settled (a menu takes input).'}
 WIDTH = {'type': 'integer', 'minimum': 160, 'maximum': 1920, 'description': 'Largest width in pixels, less if the picture would get too big to send. Default 640.'}
 
 
@@ -279,7 +280,8 @@ class Tools:
                 state = driver.drive(session, limit, driver.Hands() if pilot == 'game_ai' else None, watch=watch)
                 ended_by = 'laps flown' if flown(state) else ending(state) or ('cancelled' if call.cancelled else 'time limit')
                 if mode == 'race' and ended_by in ('finish line', 'wrecked', 'engine lost'):
-                    state = session.send(f'step {round(30 * game.TICKS_PER_SECOND)} until=results', timeout=900)  # the final table
+                    session.send(f'step {round(30 * game.TICKS_PER_SECOND)} until=results', timeout=900)  # the final table
+                    state = session.send(f'step {round(RESULTS_FADE * game.TICKS_PER_SECOND)}', timeout=900)
                 out = {**report(session, state), 'ended_by': ended_by}
                 last = self.picture(a.get('width', 640))
             finally:
