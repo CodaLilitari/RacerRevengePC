@@ -275,8 +275,7 @@ class Tools:
                     return call.cancelled or flown(state)
                 state = driver.drive(session, limit, driver.Hands() if pilot == 'game_ai' else None, watch=watch)
                 out = report(session, state)
-                why = state['clock'].get('stopped_by')
-                out['ended_by'] = why if why != 'ticks' else 'cancelled' if call.cancelled else 'laps flown' if flown(state) else 'time limit'
+                out['ended_by'] = 'laps flown' if flown(state) else ending(state) or ('cancelled' if call.cancelled else 'time limit')
                 last = self.picture(a.get('width', 640))
             finally:
                 closed = session.stop()
@@ -357,6 +356,16 @@ class Tools:
                 for name, title, description, rule, hints in rows]
 
 
+def ending(state):
+    """How your race ended, or None if it has not. The game takes a pod out of the race as soon as
+    it loses an engine; the wreck follows about two seconds later."""
+    me = state.get('player') or {}
+    for key, words in (('finished', 'finish line'), ('wrecked', 'wrecked'), ('engine_lost', 'engine lost')):
+        if me.get(key):
+            return words
+    return 'results' if state.get('race', {}).get('results') else None
+
+
 def report(session, state):
     """What this race has come to, from the state and every event since it was loaded."""
     race, me = state.get('race', {}), state.get('player') or {}
@@ -369,7 +378,8 @@ def report(session, state):
     out = {
         'course': session.settings['course']['name'], 'racer': session.settings['racer']['name'], 'mode': session.settings['mode'], 'seed': session.settings['seed'],
         'phase': race.get('phase'), 'race_seconds': race.get('seconds'), 'laps': None if session.endless else race.get('laps'),
-        'you': {k: me[k] for k in ('place', 'laps_done', 'lap_times', 'race_seconds', 'finished', 'finish_place', 'finish_seconds', 'wrecked', 'damage') if k in me},
+        'you': {k: me[k] for k in ('place', 'laps_done', 'lap_times', 'race_seconds', 'finished', 'finish_place', 'finish_seconds', 'wrecked', 'engine_lost', 'damage')
+                if k in me and not (k == 'engine_lost' and not me[k])},
         'finished': [{'place': e['place'], 'name': e['name'], 'seconds': e['seconds']} for e in finishes],
         'wrecks': [{k: e[k] for k in ('name', 'by_name', 'race_seconds') if k in e} for e in session.events if e['event'] == 'wreck'],
         'your_hits': [{k: e[k] for k in ('side', 'damage', 'race_seconds')} for e in session.events if e['event'] == 'hit'],

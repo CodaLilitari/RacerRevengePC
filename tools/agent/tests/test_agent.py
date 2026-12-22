@@ -207,7 +207,7 @@ class Server(unittest.TestCase):
 
     def test_scenarios(self):
         report, picture = self.client.call('run_scenario', course='ra', laps=1.0, seed=3)
-        self.assertEqual((report['ended_by'], report['seed'], report['game']), ('finished', 3, 'closed, exit code 0'))
+        self.assertEqual((report['ended_by'], report['seed'], report['game']), ('finish line', 3, 'closed, exit code 0'))
         self.assertEqual(unpack(picture)[:2], (64, 48))
         report, _ = self.client.call('run_scenario', driver='game_ai')
         self.assertTrue(report['you']['finished'])
@@ -376,6 +376,12 @@ class Parts(unittest.TestCase):
                 saves.check(wrong)
         with self.assertRaises(ValueError):
             saves.prepared(base, 5)
+
+    def test_how_a_race_ended(self):
+        me = {'finished': False, 'wrecked': False, 'engine_lost': True}
+        self.assertEqual(tools.ending({'player': me}), 'engine lost')
+        self.assertEqual(tools.ending({'player': {**me, 'wrecked': True}}), 'wrecked')
+        self.assertIsNone(tools.ending({'player': {**me, 'engine_lost': False}, 'race': {'results': False}}))
 
     def test_the_driver_steers_towards_the_line(self):
         ahead = [{'ft': ft, 'ahead_ft': ft, 'right_ft': 100, 'bearing_deg': math.degrees(math.atan2(100, ft)), 'bend_deg': 0} for ft in (200, 500, 900)]

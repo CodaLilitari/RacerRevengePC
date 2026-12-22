@@ -77,7 +77,8 @@ is named in `error`, `ok` is false, and the lines after it do not run. Creating 
 Words for `until`:
 
 - `settled` (a menu is open and takes input), `menu`, `race`, `countdown`, `racing` (the light
-  is green), `finished` (your race is over: finished, retired or wrecked), `results`
+  is green), `finished` (your race is over: at the line, wrecked, or out because an engine is gone,
+  which the wreck follows two seconds later), `results`
 - `lap` (you completed one), `hit` (0.05 more damage on one side), `place` (yours changed and
   stayed so for half a second), `wreck` (yours), `knockout` (someone else's), `finish` (yours)
 
