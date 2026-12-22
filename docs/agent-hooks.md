@@ -157,8 +157,8 @@ finally:
 
 The hooks are always compiled in: `platform/linux/native/agent_bridge50ra.cpp` is in both
 source lists. Name the program built from this branch `RacerRevengePC-agent`, so nobody mistakes
-it for the released game. `tools/agent/pack.py` packs the server as an extension for the Claude
-app. Two checks need no game data:
+it for the released game. `tools/agent/pack.py` makes an extension for the Claude app that starts
+the server. Two checks need no game data:
 
 - `tests/native/agent_bridge_check.cpp`: the game's half on its own, with the clock, the input,
   the until words and the refusals.
