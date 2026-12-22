@@ -657,7 +657,7 @@ if(RR_BUILD_INTERACTIVE_CLIENT)
   add_library(rr_linux_interactive50dv STATIC
     audio_output50hd.cpp window_host50dq.cpp keyboard_packet50dr.cpp vehicle_window_gl50ds.cpp
     vehicle_window_gl50ds_storage.cpp vehicle_window_gl50ds_draw.cpp vehicle_window_gl50ds_f8.cpp vehicle_window_gl50ds_ui.cpp vehicle_window_gl50ds_world.cpp vehicle_window_gl50ds_hud.cpp vehicle_window_gl50ds_validation.cpp
-    game_host50er.cpp offscreen_gl_context50dc.cpp
+    agent_bridge50ra.cpp game_host50er.cpp offscreen_gl_context50dc.cpp
     vehicle_draw_gl50cv.cpp vehicle_shader_gl50cz.cpp vehicle_view_camera50dg.cpp
     native_camera_view50dx.cpp material_texture_gl50eb.cpp
     original_video_blocking_native.cpp original_gameplay_blur_display.cpp)

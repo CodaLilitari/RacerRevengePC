@@ -7,6 +7,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include "../../platform/linux/native/agent_bridge50ra.h"
 #include "../../platform/linux/native/keyboard_bindings.h"
 #include "../../platform/linux/native/controller_bindings.h"
 #include "native_last_failure50pd.h"
@@ -154,6 +155,10 @@ inline void visibleFailure(const std::wstring& detail,const fs::path& log) noexc
     const char* unattended=std::getenv("RR_UNATTENDED_CAPTURE");
     if(unattended&&std::strcmp(unattended,"1")==0){
         std::fprintf(stderr,"native_failure_dialog_suppressed=unattended_capture\n");
+        return;
+    }
+    if(rr::platform::agent_bridge50RA::active()){ // nobody is there to close a dialog; the agent reads the log
+        std::fprintf(stderr,"native_failure_dialog_suppressed=agent_session\n");
         return;
     }
     try {

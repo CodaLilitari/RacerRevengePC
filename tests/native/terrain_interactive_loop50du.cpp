@@ -30,6 +30,7 @@
 #include <utility>
 #include <vector>
 #include "terrain_interactive_loop50du.h"
+#include "agent_state50ra.h"
 #include "original_race_f8_native_bars50la.h"
 #include "original_position_stats_adapter50la.h"
 #include "track_atm50cr.h"                              // R5: the one ATM owner (track.roles.atm)
@@ -708,6 +709,10 @@ void Context::run() {
     secondMainPollReported=true;
     std::cerr<<"original_ui_second_poll {\"phase\":\"enter\"}\n";
    }
+   if(platform::agent_bridge50RA::active())agent_state50RA::publishRace((sessionIndex+1)*1000u+introRace50CR,
+       platform::hostTrackCode50IM(selectedTrack),race,racerNames,track.roles.navigation.get(),
+       {.paused=sessionMenu.open()||originalMainApplication.animationPaused(),.resultsReady=humanResultsReady,
+        .resultsReplay=native_common_results50PD::state().replayActive});
    stall_watchdog50DU::start();stall_watchdog50DU::mark("frame_poll");
    const bool polled=host.poll(hostInput,hostDiagnostic);
    stall_watchdog50DU::mark("frame_after_poll");
@@ -4704,7 +4709,7 @@ void Context::run() {
    // before polling again rather than sleeping a whole tick. Native/GL
    // work and OS scheduling can delay the next poll; no latency guarantee.
    const auto workNs=afterWork>=now?afterWork-now:0;
-   if(plan.waitNanoseconds>workNs){
+   if(plan.waitNanoseconds>workNs&&!platform::agent_bridge50RA::stepping()){
     phase_timing50GK::Scope sleepTiming(phaseTiming,phase_timing50GK::Phase::HostSleep);
     std::this_thread::sleep_for(std::chrono::nanoseconds(
         std::min(maximumSleepNs,plan.waitNanoseconds-workNs)));

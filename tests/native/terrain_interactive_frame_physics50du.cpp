@@ -1,4 +1,5 @@
 #include "player_ai_pilot50du.h"
+#include "agent_state50ra.h"
 // Source-identical Physics suffix; all queries retain the original live Context.
 #include "terrain_interactive_frame_calls50du.h"
 #include "terrain_interactive_storage50du.h"
@@ -634,6 +635,8 @@ bool Context::advancePhysics(std::size_t actualRacerSlot,Part part,float liveSub
   if(main190<s.sceneNodeCount){const auto& w=s.nodes[main190].world100.v;hz.forward[0]=w[8];hz.forward[1]=w[9];hz.forward[2]=w[10];}
   rr::game::n64HazardRuntime50NH.afterStep(hz);
  }
+ if(rr::platform::agent_bridge50RA::active())
+  agent_state50RA::publishPod(actualRacerSlot,s,x.bindings,boostState,lapContinuity,navigationProgress);
  zeroGravityScope.reset();
  addCounter50DU(completedFrames);
  if(m.components.probe348.field104)++terrainSupportedFrames;

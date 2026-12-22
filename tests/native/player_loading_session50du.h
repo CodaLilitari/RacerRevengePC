@@ -8,6 +8,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include "../../platform/linux/native/agent_bridge50ra.h"
 #include "../../platform/linux/native/loading_progress50du.h"
 #include "../../platform/linux/native/loading_progress_step113a.h"
 #include "authored_loading_presenter50du.h"
@@ -85,6 +86,7 @@ class PlayerLoadingSession50DU final {
         if(!video||!video->host.created())return;
         rr::platform::GameHostDiagnostic50ER diagnostic;
         bool close=false;
+        const rr::platform::agent_bridge50RA::PumpingLoad pumping; // inert without an agent session
         if(!video->host.pollLoading50DU(close,diagnostic)){
             if(!failed_)std::fprintf(stderr,"player_loading_event_failure operation=%s error=%u\n",
                 diagnostic.operation?diagnostic.operation:"unknown",static_cast<unsigned>(diagnostic.error));

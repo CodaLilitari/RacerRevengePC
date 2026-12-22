@@ -1,3 +1,4 @@
+#include "agent_bridge50ra.h"
 #include "test_results_input50pd.h"
 #include "player_session_gl_reset50du.h"
 #include "game_host50er.h"
@@ -322,10 +323,21 @@ bool GameHost50ER::poll(GameHostInput50ER& input, GameHostDiagnostic50ER& d) noe
     claimedResultsOwner50LA_=nullptr;claimedResultsEvent50LA_=nullptr;
     input = {};
     if (mode_ == GameHostMode50ER::Window) {
+        // Agent hooks (agent_bridge50ra.h), inert without an agent session. The
+        // game may be held here between two frames; its window stays alive.
+        struct Held {WindowHost50DQ& window;bool resized=false;} held{window_};
+        if(agent_bridge50RA::active())agent_bridge50RA::beforePoll([](void* owner) noexcept {
+            auto& h=*static_cast<Held*>(owner);WindowInput50DQ discarded;WindowHostDiagnostic50DQ ignored;
+            if(!h.window.poll(discarded,ignored))return true; // the poll below reports it
+            h.resized=h.resized||discarded.resized;return discarded.quitRequested;},&held);
         if (!window_.poll(input.keys, d.window)) {
             resultsInput50LA_.interrupt();resultsPollDestination50LA_=nullptr;
             return fail(d, GameHostError50ER::Window, "WindowHost50DQ::poll");
         }
+        input.keys.resized=input.keys.resized||held.resized;
+        // The agent's keys and pad join here, where real ones arrive, so every
+        // later rule (loading barrier, focus, Results) treats them alike.
+        agent_bridge50RA::afterPoll(input.keys);
         const bool resultsLoadingBarrier=loadingInputBarrier50DU_;
         if(loadingInputBarrier50DU_){
             bool held=input.keys.eventBudgetExhausted;
@@ -458,6 +470,7 @@ bool GameHost50ER::pollLoading50DU(bool& quitRequested,GameHostDiagnostic50ER& d
         return fail(d,GameHostError50ER::Window,"WindowHost50DQ::pollLoading");
     refreshInfo();loadingInputBarrier50DU_=true;
     quitRequested=discarded.quitRequested;
+    agent_bridge50RA::loadingPoll(quitRequested); // inert without an agent session
     return true;
 }
 bool GameHost50ER::swapWindow(GameHostDiagnostic50ER& d) noexcept {
@@ -466,6 +479,10 @@ bool GameHost50ER::swapWindow(GameHostDiagnostic50ER& d) noexcept {
     if (!created()) return fail(d, GameHostError50ER::NotCreated, "swapWindow");
     if (mode_ != GameHostMode50ER::Window)
         return fail(d, GameHostError50ER::NotWindow, "swapWindow/headless has no window swap");
+    if(agent_bridge50RA::active())agent_bridge50RA::beforeSwap( // keeps a copy of this finished picture
+        [](const void* owner,const char* name) noexcept -> agent_bridge50RA::GlEntry {
+            return static_cast<const WindowHost50DQ*>(owner)->procAddress(name);},
+        &window_,info_.drawableWidth,info_.drawableHeight);
     return window_.swap(d.window) || fail(d, GameHostError50ER::Window, "WindowHost50DQ::swap");
 }
 bool GameHost50ER::setWindowTitle(const char* title,GameHostDiagnostic50ER& d) noexcept {
@@ -519,6 +536,7 @@ bool GameHost50ER::closeOwned(GameHostDiagnostic50ER& d) noexcept {
     loadingInputBarrier50DU_=false;
     sharedDialogPollCurrent50KG_=false;
     bool okay = true;
+    if (window_.ownsResources()) agent_bridge50RA::contextClosed(); // inert without an agent session
     if (window_.ownsResources() && !window_.close(d.window))
         okay = fail(d, GameHostError50ER::Window, "WindowHost50DQ::close");
 #if defined(__linux__)

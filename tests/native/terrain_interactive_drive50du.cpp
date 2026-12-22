@@ -5,6 +5,7 @@
 #include "../../src/game/ps2_float_mode50la.h"
 #include "terrain_interactive_session50du.h"
 #include "player_ai_pilot50du.h"
+#include "agent_menu_state50ra.h"
 #include "json.hpp"
 #include "runtime_asset_paths50lb.h"
 #include "../../src/assets/dlc_files50dl.h"
@@ -55,9 +56,9 @@ void require50DU(bool ok, const char* message) {
 }
 std::uint64_t monotonicNow50DU() noexcept {
     using Clock = std::chrono::steady_clock;
-    static const auto origin = Clock::now();
+    static const auto origin = HostTimeSource50RA::now();
     return static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - origin).count());
+        std::chrono::duration_cast<std::chrono::nanoseconds>(HostTimeSource50RA::now() - origin).count());
 }
 void reportHost50DU(const rr::platform::GameHostDiagnostic50ER& diagnostic) {
     std::cerr << "host error " << static_cast<unsigned>(diagnostic.error)
@@ -93,6 +94,7 @@ void reportRenderer50DU(const rr::platform::VehicleWindowDiagnostic50DS& diagnos
 
 #include "windows_native_entry50lb.h"
 int nativeApplicationMain50DU(int argc,char**argv){try{
+ rr::platform::agent_bridge50RA::start(); // inert unless RR_AGENT_DIR names an agent session
 #if defined(_WIN32)
  // Preserve diagnostics even if native ownership cleanup terminates abruptly.
  std::cout.setf(std::ios::unitbuf);std::cerr.setf(std::ios::unitbuf);

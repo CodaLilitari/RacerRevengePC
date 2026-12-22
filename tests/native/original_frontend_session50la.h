@@ -455,6 +455,13 @@ inline SessionExit50DU runOriginalFrontend50LA(const char* corpusPath,bool headl
    const bool tracePoll=originalMain.traceStages&&tracePolls<2;
    if(tracePoll)std::cerr<<"original_ui_frontend_poll {\"poll\":"<<tracePolls+1
        <<",\"phase\":\"enter\"}\n";
+   if(platform::agent_bridge50RA::active()){
+    const auto* navigation=originalMain.navigation();const auto group=navigation?navigation->controllerGroup[0]:0;
+    agent_state50RA::publishMenu(originalMain.coordinator.snapshot(),group,
+        navigation&&group>0&&static_cast<std::size_t>(group)<navigation->groups.size()?navigation->groups[group].selectedSlot:0,
+        originalMainApplication.profile?originalMainApplication.profile->mode34:0u,
+        platform::originalUiMainExitGameStatus50XG().dialogOpen);
+   }
    const bool polled=host.poll(hostInput,hostDiagnostic);
    if(tracePoll){
     std::cerr<<"original_ui_frontend_poll {\"poll\":"<<tracePolls+1
@@ -849,8 +856,9 @@ inline SessionExit50DU runOriginalFrontend50LA(const char* corpusPath,bool headl
    // frame is not lengthened by a full extra rest. Source timing is measured.
    if(nextRoute.screen==13&&nextRoute.page==1){
     const auto spent=std::chrono::steady_clock::now()-frontendIterationStart;
-    if(spent<std::chrono::milliseconds(8))std::this_thread::sleep_for(std::chrono::milliseconds(8)-spent);
-   }else std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    if(spent<std::chrono::milliseconds(8)&&!platform::agent_bridge50RA::stepping())
+     std::this_thread::sleep_for(std::chrono::milliseconds(8)-spent);
+   }else if(!platform::agent_bridge50RA::stepping())std::this_thread::sleep_for(std::chrono::milliseconds(8));
   }
   require50DU(terminalInputError==0,"original frontend input stream failed");
  }catch(...){
