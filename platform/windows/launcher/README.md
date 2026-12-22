@@ -11,6 +11,6 @@ Use the x64 .NET Framework C# compiler and the Windows port executable. The buil
 5. Extract `x64/7za.exe` and `License.txt` from [7-Zip Extra 26.05](https://github.com/ip7z/7zip/releases/tag/26.05).
 6. Run `build.py --public` with `--mame-tools` and `--sevenzip-extra` pointing at the two extracted tool directories, `--converter` at the converter ZIP, `--crt` at the x64 Microsoft.VC143.CRT directory, `--game` at the Windows game executable, `--stock` at the four game runtime DLLs' directory, `--dlc` at the directory containing demolition-pugwis, `--arcade` and `--n64` at the reference ROMs, `--icon` at the launcher ICO, and `--out` at a build output directory. Supply `--race-frame` with the native gameplay frame to include the launcher banner.
 
-Setup runs the converter with its own Python interpreter in a staging directory. Stock setup installs Pugwis in DLC. A full import adds 16 more DLC folders. Both modes keep a separate editable Pugwis copy in Templates.
+Setup runs the converter with its own Python interpreter in a staging directory. Stock setup installs Pugwis in DLC. A full import adds 18 more DLC folders. Both modes keep a separate editable Pugwis copy in Templates.
 
 To run the disc-reader regression test, compile `tests/DiscImageTests.cs`, `DiscImage.cs`, and `Disc.cs` together with the Framework compiler. Pass the test executable a scratch directory. It generates sector fixtures for cooked data, Mode 1, Mode 2 XA and CUE pregaps.

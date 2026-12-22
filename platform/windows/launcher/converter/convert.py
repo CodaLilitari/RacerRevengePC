@@ -11,6 +11,7 @@ root = Path(__file__).resolve().parent
 arc = root/'racer-arcade'
 n64 = root/'racer-n64'
 models = [143,130,145,136,135,139,228,227]
+courses = [0,1,2,3]
 def run(script, *args):
     subprocess.run([sys.executable,'-B',str(root/'tool.py'),script,*map(str,args)],cwd=root,check=True,creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -53,9 +54,11 @@ def import_games():
         (arc/'img').mkdir()
         run('racer-arcade/tools/interleave.py',chips,arc/'img')
         run('racer-arcade/tools/dump_race.py',arc/'img',arc/'notes')
-        run('racer-arcade/tools/export_course.py',1,2,'--no-preview')
-        run('racer-arcade/tools/a2r/geo_course.py',1,2)
-        for course in [1,2]:
+        run('racer-arcade/tools/hookplace.py',arc/'img',arc/'notes')
+        run('racer-arcade/tools/export_course.py',*courses,'--no-preview')
+        run('racer-arcade/tools/a2r/geo_course.py',*courses)
+        for course in courses:
+            print('Importing Arcade course %d of %d' % (course+1,len(courses)),flush=True)
             run('racer-arcade/tools/a2r/trk_convert.py',course,'--phy-class','B','--out',root/'converted')
         print('Importing the six Arcade pilots',flush=True)
         run('racer-arcade/tools/a2r/pod_convert.py')

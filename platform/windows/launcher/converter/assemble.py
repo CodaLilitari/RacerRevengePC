@@ -14,7 +14,7 @@ import trk_res3
 root = Path(os.environ['RR_CONVERT_ROOT'])
 stock = Path(os.environ['RR_CONVERT_STOCK'])
 slots = dict(ark='04', bol='15', ebe='23', ela='24', nev='11', rat='17')
-preview = dict(eb=.6, lc=.2, ns=.2, nb=0., nv=.2, nr=.22, nc=.2, nu=.2, nd=.2, nm=.2)
+preview = dict(ua=.82, eb=.6, lc=.2, td=.3, ns=.2, nb=0., nv=.2, nr=.22, nc=.2, nu=.2, nd=.2, nm=.2)
 
 def assemble(recipe):
     manifest = recipe['manifest']

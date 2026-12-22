@@ -1,0 +1,87 @@
+{
+  "manifest": {
+    "schema": "rrpc-dlc/1",
+    "id": "arcade-bantha-tracks",
+    "name": "Bantha Tracks (Tatooine, Star Wars Racer Arcade)",
+    "author": "RacerRevengePC converters",
+    "version": "1.0.0",
+    "description": "Bantha Tracks on Tatooine, from Star Wars Racer Arcade course 0, as an add-on course (code ua, physics class B). AI class A (the arcade's bookkeeping screen counts this course as EASY); no rival (the source has no per-course rival). Race tuning from stock TB and pod effect particles from stock TA, read from your install. Stock loading screen, generated course-screen preview and course background; no announcer intro lines. The start gantry's lap lamps stay at lap 1. Built from your own copy of the source games; do not share.",
+    "enabled": true,
+    "kind": "course",
+    "priority": 0,
+    "requires_port": "dlc-contract-2",
+    "personal": true,
+    "personal_note": "built from your own copy of the source games; do not share",
+    "strings": {
+      "english": {
+        "COURSE_UA": "BANTHA TRACKS",
+        "PLANET_UA": "TATOOINE"
+      }
+    },
+    "items": [
+      {
+        "kind": "course",
+        "id": "ua",
+        "code": "ua",
+        "archive": "TRACKS/UA.RES",
+        "name_key": "COURSE_UA",
+        "planet_name_key": "PLANET_UA",
+        "phy_class": "B",
+        "ai_class": "A",
+        "rival": "none",
+        "loading_screen": {
+          "stock": "tb"
+        },
+        "course_screen": {
+          "stock_template": "tb",
+          "preview": "UI/TEXTURES/HOLO_UA.PST"
+        },
+        "course_background": {
+          "file": "UI/TEXTURES/BKG_UA.PST"
+        },
+        "inherit": {
+          "tuning": "tb",
+          "particles": "ta"
+        },
+        "modes": [
+          "single",
+          "time_trial",
+          "vs"
+        ],
+        "records_key": "ua"
+      }
+    ],
+    "files": [
+      {
+        "path": "TRACKS/UA.RES",
+        "bytes": 2224492,
+        "sha256": "fb8d9ff7da35c81cea3d68480b2303c0e5c7a4d6bf2798780a4b005f4d1848ee",
+        "role": "course archive (members named tracks\\ua.* / aua.spl / mua.spl / uaNN.vub)"
+      },
+      {
+        "path": "UI/TEXTURES/HOLO_UA.PST",
+        "bytes": 66588,
+        "sha256": "44762d01c96128d5ae40aa45122385629c1c81c3fb647e4489c32e93a77888b6",
+        "role": "course-screen hologram preview 256x256 (stock template tb)"
+      },
+      {
+        "path": "UI/TEXTURES/BKG_UA.PST",
+        "bytes": 287772,
+        "sha256": "edc1898c9eb485ef2d81741047885e6482dc65cf1ab2c7da872afb0e14dfb4ea",
+        "role": "Single Event course background 640x448 (layout of UICOURSE <planet>_bkg.pst)"
+      }
+    ]
+  },
+  "view": {
+    "eye": [
+      6027.0,
+      1186.0,
+      15637.0
+    ],
+    "target": [
+      4392.0,
+      1185.0,
+      14393.0
+    ]
+  }
+}
