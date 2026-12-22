@@ -19,7 +19,7 @@ import zlib
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from racer_agent import content, controls, driver, game, pictures, saves  # noqa: E402
+from racer_agent import content, controls, driver, game, pictures, saves, tools  # noqa: E402
 
 COURSE = {'id': 'arcade-test', 'name': 'Bantha Tracks (Test)', 'items': [{'kind': 'course', 'id': 'ua', 'code': 'ua'}]}
 TWIN = {'id': 'arcade-twin', 'name': 'Boonta Eve Classic (Test)', 'items': [{'kind': 'course', 'id': 'td', 'code': 'td'}]}
@@ -170,6 +170,9 @@ class Server(unittest.TestCase):
         self.assertTrue(data['race']['paused'])
         data, _ = self.client.call('session_input', tap=['escape'], seconds=0.1)
         self.assertNotIn('paused', data['race'])
+        _, picture = self.client.call('session_capture', part=[0.5, 0, 1, 0.5])
+        self.assertEqual(unpack(picture)[:2], (32, 24))
+        self.refused('part is [left, top, right, bottom]', 'session_capture', part=[0.5, 0, 0.5, 1])
         mapped, picture = self.client.call('session_map', numbers=True)
         self.assertEqual((len(mapped['line']), unpack(picture)[:2]), (40, (640, 640)))
         data, _ = self.client.call('session_restart', hold_at='green')
@@ -307,9 +310,31 @@ class Parts(unittest.TestCase):
         pixels = bytes((x * 7 + y * 31 + c * 101) % 256 for y in range(9) for x in range(13) for c in range(3))
         self.assertEqual(pictures.read_ppm(b'P6\n13 9\n255\n' + pixels), (13, 9, pixels))
         self.assertEqual(unpack(pictures.png(13, 9, pixels)), (13, 9, pixels))
+        width, height, part = pictures.crop(13, 9, pixels, 0.5, 0, 1, 1 / 3)
+        self.assertEqual((width, height, part[:3], part[-3:]), (7, 3, pixels[6 * 3:7 * 3], pixels[(3 * 13 - 1) * 3:3 * 13 * 3]))
         for bad in (b'', b'P5\n1 1\n255\n\0', b'P6\n2 2\n255\n\0'):
             with self.assertRaises(ValueError):
                 pictures.read_ppm(bad)
+
+    def test_a_picture_too_big_to_send_gets_smaller(self):
+        class Session:  # a game whose pictures do not compress at all
+            events, asked = [], []
+            alive = staticmethod(lambda: True)
+            bridge = property(lambda self: self)
+
+            def send(self, line):
+                self.asked.append(int(line.split()[1]))
+                return {}
+
+            def picture(self, _):
+                width = self.asked[-1]
+                return b'P6\n%d %d\n255\n' % (width, width * 7 // 10) + os.urandom(width * (width * 7 // 10) * 3)
+        offered = tools.Tools(None)
+        offered.session = Session()
+        shown = base64.b64decode(offered.picture(1280)['data'])
+        self.assertLessEqual(len(shown), tools.LARGEST_PICTURE)
+        self.assertGreater(unpack(shown)[0], 400)
+        self.assertLess(len(Session.asked), 5)
 
     def test_the_map_has_right_on_the_right(self):
         nodes = [[0, 0, 0, 5, 5, 0, 0, [1]], [0, 0, 1000, 5, 5, 0, 0, [2]], [1000, 0, 1000, 5, 5, 0, 0, [0]]]

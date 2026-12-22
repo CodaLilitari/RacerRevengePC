@@ -133,7 +133,7 @@ and racer is open. The newest twelve are kept.
 | `session_step` | Fly by hand: controls for so many seconds, then the race stands still |
 | `session_autodrive` | A simple line follower with your orders |
 | `session_input` | Keys, for menus and the pause screen |
-| `session_state`, `session_capture`, `session_map`, `race_report`, `session_logs` | Read, look, course map, how the race went, the game's log |
+| `session_state`, `session_capture`, `session_map`, `race_report`, `session_logs` | Read, look (all of the picture or a part close up), course map, how the race went, the game's log |
 | `run_scenario` | Start, race, report and close in one call, for checking a course |
 
 The same parts work from a script:

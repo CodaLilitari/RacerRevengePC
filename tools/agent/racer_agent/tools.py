@@ -27,13 +27,15 @@ the engines; at heat 1 they overheat and the boost is cut. Repairing slows the p
 Every session is private: its own save, muted unless asked, in a window that does not take the \
 keyboard. The player's own game, save and settings are never touched. One session runs at a time."""
 
+LARGEST_PICTURE = 640_000  # bytes of PNG; the Claude app refuses a tool result of more than 1 MB
+
 UNTIL = ['lap', 'hit', 'place', 'wreck', 'knockout', 'finish', 'finished', 'results', 'countdown', 'racing', 'race', 'menu', 'settled']
 SWITCH = {'type': 'boolean'}
 UNTIL_RULE = {'type': 'array', 'maxItems': 8, 'items': {'type': 'string', 'enum': UNTIL},
               'description': 'Stop early at any of these: lap (you completed one), hit (0.05 more damage on a side), place (yours changed for half a second), '
                              'wreck (yours), knockout (a rival wrecked), finish or finished (your race is over), results, countdown, racing (green light), '
                              'race or menu (what is on screen), settled (a menu takes input).'}
-WIDTH = {'type': 'integer', 'minimum': 160, 'maximum': 1920, 'description': 'Largest width in pixels. Default 640.'}
+WIDTH = {'type': 'integer', 'minimum': 160, 'maximum': 1920, 'description': 'Largest width in pixels, less if the picture would get too big to send. Default 640.'}
 
 
 def text(value):
@@ -118,11 +120,19 @@ class Tools:
             out.append(self.picture(width))
         return out
 
-    def picture(self, width=640):
+    def picture(self, width=640, part=None):
+        """The last finished picture, or part of it: [left, top, right, bottom] as shares of 1."""
         session = self.running()
-        answer = session.bridge.send(f'capture {int(width)}')
-        session.events.extend(answer.get('events', []))
-        return image(pictures.png(*pictures.read_ppm(session.picture(answer))))
+        for _ in range(8):
+            wide = width if part is None else min(3840, round(width / (part[2] - part[0])))
+            answer = session.bridge.send(f'capture {wide}')
+            session.events.extend(answer.get('events', []))
+            shown = pictures.read_ppm(session.picture(answer))
+            data = pictures.png(*(shown if part is None else pictures.crop(*shown, *part)))
+            if len(data) <= LARGEST_PICTURE:
+                break
+            width = max(160, int(width * min(0.9, (LARGEST_PICTURE / len(data)) ** 0.5)))
+        return image(data)
 
     # ------------------------------------------------------------------ tools
     def engine_doctor(self, _, call):
@@ -198,7 +208,10 @@ class Tools:
         return self.guard(work)
 
     def session_capture(self, a, call):
-        return self.guard(lambda: [self.picture(a.get('width', 960))])
+        part = a.get('part')
+        if part and (len(part) != 4 or part[2] - part[0] < 0.05 or part[3] - part[1] < 0.05):
+            raise ToolError('part is [left, top, right, bottom], each at least 0.05 apart')
+        return self.guard(lambda: [self.picture(a.get('width', 640), part)])
 
     def session_map(self, a, call):
         session = self.running()
@@ -325,7 +338,9 @@ class Tools:
                     until=UNTIL_RULE, picture={**SWITCH, 'description': 'Include the picture afterwards. Default on.'}, width=WIDTH), act),
             ('session_state', 'Read the race', 'Everything the hooks report right now: your pod, the racing line ahead, all rivals. Moves nothing.',
              schema(detail={'type': 'string', 'enum': ['full', 'brief']}, picture=SWITCH, width=WIDTH), read),
-            ('session_capture', 'Look', 'The last finished picture of the game. Moves nothing.', schema(width={**WIDTH, 'description': 'Largest width in pixels. Default 960.'}), read),
+            ('session_capture', 'Look', 'The last finished picture of the game, or a part of it close up. Moves nothing.',
+             schema(width=WIDTH, part={'type': 'array', 'maxItems': 4, 'items': {'type': 'number', 'minimum': 0, 'maximum': 1},
+                                       'description': 'Only this part, in full detail: [left, top, right, bottom], from 0 to 1 across the picture.'}), read),
             ('session_map', 'Course map', 'The course from above with every pod on it.',
              schema(numbers={**SWITCH, 'description': 'Also return the racing line as numbers. Default off.'}), read),
             ('session_restart', 'Start the race again', 'The same race again from the start, without loading, for as long as it is not over yet.', schema(hold_at=hold, picture=SWITCH), act),

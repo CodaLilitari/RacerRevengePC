@@ -27,6 +27,13 @@ def read_ppm(data):
     return width, height, pixels
 
 
+def crop(width, height, pixels, left, top, right, bottom):
+    """A part of the picture; the four edges are shares of 1."""
+    x0, y0 = min(width - 1, int(left * width)), min(height - 1, int(top * height))
+    x1, y1 = max(x0 + 1, min(width, round(right * width))), max(y0 + 1, min(height, round(bottom * height)))
+    return x1 - x0, y1 - y0, b''.join(pixels[(y * width + x0) * 3:(y * width + x1) * 3] for y in range(y0, y1))
+
+
 def png(width, height, pixels, level=6):
     """RGB bytes as a PNG, each row stored as the difference to the one above."""
     stride = width * 3
