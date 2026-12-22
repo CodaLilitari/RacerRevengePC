@@ -14,11 +14,13 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 import zlib
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
+import pack  # noqa: E402
 from racer_agent import content, controls, driver, game, pictures, saves, tools  # noqa: E402
 
 COURSE = {'id': 'arcade-test', 'name': 'Bantha Tracks (Test)', 'items': [{'kind': 'course', 'id': 'ua', 'code': 'ua'}]}
@@ -59,9 +61,13 @@ def unpack(png):
 class Client:
     """A bare MCP client over a server's pipes."""
 
-    def __init__(self, folder, *more, **environment):
-        command = [sys.executable, str(HERE.parent / 'server.py'), '--exe', str(HERE / 'stand_in.py'), '--game', str(folder / 'game'),
-                   '--sessions', str(folder / 'sessions'), '--env', f"PATH={os.environ['PATH']}", *more]
+    @staticmethod
+    def line(folder, *more):
+        return [sys.executable, str(HERE.parent / 'server.py'), '--exe', str(HERE / 'stand_in.py'), '--game', str(folder / 'game'),
+                '--sessions', str(folder / 'sessions'), '--env', f"PATH={os.environ['PATH']}", *more]
+
+    def __init__(self, folder, *more, command=None, **environment):
+        command = command or self.line(folder, *more)
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=folder, env={**os.environ, 'DISPLAY': ':none', **environment})
         self.number, self.notes, self.other = 0, [], []
         self.hello = self.ask('initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name': 'test', 'version': '1'})['result']
@@ -287,6 +293,16 @@ class Endings(unittest.TestCase):
         self.assertEqual(client.close(), 0)
         self.assertFalse(self.alive())
 
+    @unittest.skipUnless(shutil.which('node'), 'needs Node')
+    def test_the_extension_run_by_node(self):
+        start = self.folder / 'start.mjs'
+        start.write_text(pack.START % json.dumps(Client.line(self.folder)))
+        client = Client(self.folder, command=['node', str(start)])
+        self.assertEqual(client.hello['serverInfo']['name'], 'racer-revenge')
+        client.call('session_start', picture=False)
+        self.assertEqual(client.close(), 0)
+        self.assertFalse(self.alive())
+
     def test_what_is_missing_is_said(self):
         (self.folder / 'game' / 'LOC.RES').unlink()
         client = Client(self.folder)
@@ -381,6 +397,21 @@ class Parts(unittest.TestCase):
                 saves.check(wrong)
         with self.assertRaises(ValueError):
             saves.prepared(base, 5)
+
+    def test_the_extension(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / 'x.mcpb'
+            pack.pack(out, 'D:\\work\\agent', 'D:\\work\\game')
+            with zipfile.ZipFile(out) as bundle:
+                self.assertEqual(sorted(bundle.namelist()), ['LICENSE', 'manifest.json', 'server/start.mjs'])
+                made = json.loads(bundle.read('manifest.json'))
+                line = [made['server']['mcp_config']['command'], *made['server']['mcp_config']['args']]
+                self.assertIn(json.dumps(line), bundle.read('server/start.mjs').decode())
+            self.assertEqual(line[:4], ['D:\\work\\agent\\python\\python.exe', '-I', '-B', 'D:\\work\\agent\\server\\server.py'])
+            self.assertEqual(len(made['tools']), 14)
+            with self.assertRaises(SystemExit):
+                pack.pack(Path(folder) / 'y.mcpb', 'agent', 'game')
+            self.assertFalse((Path(folder) / 'y.mcpb').exists())
 
     def test_how_a_race_ended(self):
         me = {'finished': False, 'wrecked': False, 'engine_lost': True}
