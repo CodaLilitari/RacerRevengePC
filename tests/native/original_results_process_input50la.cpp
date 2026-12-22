@@ -1,5 +1,6 @@
 #include "original_ui_main_entry50kg.h"
 #include "original_race_constructor50la.h"
+#include "original_race_world_join50la.h"
 #include "../../src/game/original_loading_manager33050la.h"
 #include "../../src/game/event_dispatch48z.h"
 #include "../../platform/linux/native/original_ui_shared_dialogs50kg.h"

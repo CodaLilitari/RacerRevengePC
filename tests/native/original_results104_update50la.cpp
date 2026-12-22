@@ -1,5 +1,6 @@
 #include "original_ui_main_entry50kg.h"
 #include "original_race_constructor50la.h"
+#include "original_race_world_join50la.h"
 #include "../../src/game/original_results104_50la.h"
 #include "../../src/game/original_pause_storage50la.h"
 #include <bit>
