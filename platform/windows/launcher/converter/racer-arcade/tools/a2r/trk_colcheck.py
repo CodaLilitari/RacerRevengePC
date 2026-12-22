@@ -96,33 +96,63 @@ def run(path, code):
 POD_CLEAR = 15.0     # ft: pod half-width (POD01 chariot radius 6.5 ft, engines wider) + margin
 
 
-def _wall_bases(files, pos):
-    segs = []
+WALL_CUT = 8.0       # ft above the lane where walls are cut: pods hover at 8 ft
+
+
+def _walls(files, pos):
+    """Every wall triangle (m, 3, 3), world coordinates."""
+    out = []
     for n, d in files.items():
         if n.startswith('geometry') and n.endswith('.col') and 'floor' not in n:
             b = trk_col.read_col(d).body
             V = b.verts.astype(np.float64) + pos.get(n.split(BS)[-1][:-4], 0.0)
-            for f in b.faces['v']:
-                t = V[list(f)]
-                lo = t[:, 1].min()
-                base = t[np.abs(t[:, 1] - lo) < 1e-3]
-                if len(base) == 2:
-                    segs.append((base[0], base[1], t[:, 1].max()))
-    A = np.array([s_[0] for s_ in segs]); B = np.array([s_[1] for s_ in segs]); top = np.array([s_[2] for s_ in segs])
-    return A, B, top
+            out.append(V[b.faces['v'].astype(np.int64)])
+    return np.concatenate(out)
 
 
-def _dist(P, A, B, top):
-    """horizontal distance from points P (n,3) to wall base segments whose height range covers P."""
-    a = A[:, [0, 2]]; b = B[:, [0, 2]]; ab = b - a; L2 = np.maximum((ab ** 2).sum(1), 1e-9)
+def _cut(p, W, lo, hi, reach=250.0):
+    """XZ segments (k, 2, 2) of the walls within `reach` ft of the point p, cut WALL_CUT ft above it. A cut sees every
+    wall at pod height, also a rock whose lowest corners are not level."""
+    h = p[1] + WALL_CUT
+    near = ((lo[:, 0] < p[0] + reach) & (hi[:, 0] > p[0] - reach) & (lo[:, 2] < p[2] + reach) & (hi[:, 2] > p[2] - reach) &
+            (lo[:, 1] < h) & (hi[:, 1] > h))
+    T = W[near]
+    A, B = T, np.roll(T, -1, axis=1)
+    ya, yb = A[..., 1] - h, B[..., 1] - h
+    cut = ya * yb < 0
+    with np.errstate(all='ignore'):
+        X = (A + (B - A) * (ya / (ya - yb))[..., None])[..., [0, 2]]
+    ok = cut.sum(1) == 2
+    return X[ok][cut[ok]].reshape(-1, 2, 2)
+
+
+def _dist(P, W):
+    """horizontal distance from points P (n,3) to the walls at pod height."""
+    lo, hi = W.min(1), W.max(1)
     out = np.full(len(P), np.inf)
     for i, p in enumerate(P):
-        ok = (p[1] > np.minimum(A[:, 1], B[:, 1]) - 50) & (p[1] < top)
-        if not ok.any():
+        S = _cut(p, W, lo, hi)
+        if len(S):
+            a, ab = S[:, 0], S[:, 1] - S[:, 0]
+            t = np.clip(((p[[0, 2]] - a) * ab).sum(1) / np.maximum((ab ** 2).sum(1), 1e-9), 0, 1)
+            out[i] = np.sqrt(((a + ab * t[:, None] - p[[0, 2]]) ** 2).sum(1)).min()
+    return out
+
+
+def _crossings(P, W, starts):
+    """Points of the lane P (n,3) after which it passes through a wall. `starts`: first sample of each path."""
+    lo, hi = W.min(1), W.max(1)
+    out = []
+    for i in range(len(P) - 1):
+        if i + 1 in starts:
             continue
-        t = np.clip(((p[[0, 2]] - a[ok]) * ab[ok]).sum(1) / L2[ok], 0, 1)
-        q = a[ok] + ab[ok] * t[:, None]
-        out[i] = np.sqrt(((q - p[[0, 2]]) ** 2).sum(1)).min()
+        p, q = P[i][[0, 2]], P[i + 1][[0, 2]]
+        S = _cut(P[i], W, lo, hi, 30.0)
+        if not len(S):
+            continue
+        side = lambda a, b, c: (b[..., 0] - a[..., 0]) * (c[..., 1] - a[..., 1]) - (b[..., 1] - a[..., 1]) * (c[..., 0] - a[..., 0])  # noqa: E731
+        if ((side(p, q, S[:, 0]) * side(p, q, S[:, 1]) < 0) & (side(S[:, 0], S[:, 1], p) * side(S[:, 0], S[:, 1], q) < 0)).any():
+            out.append(i)
     return out
 
 
@@ -131,7 +161,7 @@ def sweep(files, code, pos):
     the map spline for the first 800 ft at the slot's lateral offset. Each sample must stay
     POD_CLEAR away from every wall base (and no sweep segment may cross a wall)."""
     import trk_verify
-    A, B, top = _wall_bases(files, pos)
+    W = _walls(files, pos)
     tr, nodes, AP = trk_verify.load_spline(files['tracks' + BS + 'a' + code + '.spl'])
     # follow the spline's own links: the main loop by Next0 from node 0, then every branch from its
     # fork node (Next1..) until it rejoins the main loop; each path is sampled separately
@@ -159,7 +189,8 @@ def sweep(files, code, pos):
             n = max(1, int(np.linalg.norm(b - a) // 10))
             smp += [a + (b - a) * k / n for k in range(n)]
     smp = np.array(smp)
-    d = _dist(smp, A, B, top)
+    d = _dist(smp, W)
+    through = _crossings(smp, W, starts)
     mtr, mnodes, MP = trk_verify.load_spline(files['tracks' + BS + 'm' + code + '.spl'])
     tw = float(trk_ini.parse(files['tracks' + BS + 'm' + code + '.spl']).get('Track', 'TrackWidth'))
     grid, _ = trk_verify.revenge_grid(MP, tw, mnodes)
@@ -172,7 +203,7 @@ def sweep(files, code, pos):
             n = max(1, int(np.linalg.norm(b - a) // 10))
             pts += [a + (b - a) * k / n + off for k in range(n)]
             run += np.linalg.norm(b - a); j += 1
-        slot_min.append(float(_dist(np.array(pts), A, B, top).min()))
+        slot_min.append(float(_dist(np.array(pts), W).min()))
     # portals between map node 0 and any start slot (none on the 13 originals)
     scb = dict(trk_binparam.decode(files['tracks' + BS + code + '.scb']))
     Q = [np.array([[float(x) for x in dict(scb['portal%d' % i])['vertex%d' % k].split(',')] for k in (1, 2, 3, 4)])
@@ -237,6 +268,7 @@ def sweep(files, code, pos):
     return dict(ai_lane_samples=len(smp), ai_lane_min_wall_ft=round(float(d.min()), 1),
                 ai_lane_samples_closer_than_clearance=int((d < POD_CLEAR).sum()),
                 ai_lane_close_points=np.round(bad[:6][:, [0, 2]], 0).tolist(),
+                ai_lane_wall_crossings=len(through), ai_lane_crossing_points=np.round(smp[through][:8][:, [0, 2]], 0).tolist(),
                 start_slot_min_wall_ft=[round(x, 1) for x in slot_min],
                 start_slots_closer_than_clearance=int(sum(x < POD_CLEAR for x in slot_min)),
                 portals_between_node0_and_start_slots=split,

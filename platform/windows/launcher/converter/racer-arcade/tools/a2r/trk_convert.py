@@ -41,6 +41,7 @@ import trk_res3  # noqa: E402
 import trk_vub  # noqa: E402
 import a2r_space  # noqa: E402  (the one transform / course-code definition)
 import trk_addon  # noqa: E402  (members an add-on course carries itself)
+import trk_avoid  # noqa: E402  (lines that go round free-standing walls)
 
 # arcade STAT (wall polygon set) header per course: literal pool of f_0C142D98 @0C142E34
 STAT_HEADERS = {0: 0x0C3C2B64, 1: 0x0C3E4AA8, 3: 0x0C3E0924}
@@ -49,21 +50,34 @@ STAT_HEADERS = {0: 0x0C3C2B64, 1: 0x0C3E4AA8, 3: 0x0C3E0924}
 # < 0.5) or 0.9 between the AI edge lists. Course 1 = f_0C13C1B8: words @0C13C232 160 / @0C13C230 216,
 # 0.5 @0C13C238, 0.1 @0C13C248, 0.9 @0C13C24C. Converted as a two-lane fork of the AI spline.
 AI_LANE_SPLITS = {1: (160, 216, (0.1, 0.9))}
-# [Fog] Visibility / Haziness per course where the user has decided against distance fog
-# (2026-11-13: "Lose the volumetric distance fog on Etti IV"). Port rule: fog end = min + Visibility *
-# (max - min), start = (end - 64) * (1 - Haziness); 1 / 0 = fog only in the last 64 ft of the view.
-FOG_FRACTIONS = {1: ('1.0', '0.0')}
+# [Fog] Visibility / Haziness per course where the look has been decided: Etti IV without distance fog
+# (2026-11-13: "Lose the volumetric distance fog on Etti IV"), Malastare as shipped since 0.9.0 (GC's Visibility, no
+# Haziness key). Port rule: fog end = min + Visibility * (max - min), start = (end - 64) * (1 - Haziness);
+# 1 / 0 = fog only in the last 64 ft of the view. Every other course takes the arcade's own fog (fog_keys).
+FOG_FRACTIONS = {1: ('1.0', '0.0'), 2: ('0.5', None)}
+FOG_NEAR_FT, FOG_FAR_FT, FOG_BASE_FT = 1333.3, 4000.0, 64.0     # the race load's constants (SLUS 1AA158 -> 13E920)
+
+
+def fog_keys(near_ft, far_ft):
+    """Arcade fog start and end (ft) -> [Fog] keys by the port rule above. An end past the original 4000 ft needs the
+    port's FarDistance key (src\\game\\original_race_fog_far50nf.h), as on the N64 courses (n2r_convert.py)."""
+    top = max(FOG_FAR_FT, math.ceil(far_ft))
+    v = min(1.0, max(0.0, (far_ft - FOG_NEAR_FT) / (top - FOG_NEAR_FT)))
+    end = FOG_NEAR_FT + v * (top - FOG_NEAR_FT)
+    h = min(1.0, max(0.0, 1.0 - near_ft / max(1.0, end - FOG_BASE_FT)))
+    return [('Visibility', '%.4f' % v), ('Haziness', '%.4f' % h)] + ([('FarDistance', '%d' % top)] if top > FOG_FAR_FT else [])
+
 
 BS = chr(92)
 REVENGE = (__import__('os').environ['RR_CONVERT_STOCK']+'/TRACKS/')
 
 # ------------------------------------------------------------------ course naming (data)
-# Codes: conversion-spec.md 2.1. eb/lc are the spec's choice; ua/td/ka provisional.
+# Codes: conversion-spec.md 2.1. eb/lc are the spec's choice; ka provisional.
 COURSES = {
-    0: dict(code='ua', name='Tatooine Bantha Tracks', provisional_code=True),
+    0: dict(code='ua', name='Tatooine Bantha Tracks', provisional_code=False),
     1: dict(code='eb', name="Etti IV Smuggler's Cove", provisional_code=False),
     2: dict(code='lc', name='Malastare Pixelito Challenge', provisional_code=False),
-    3: dict(code='td', name='Tatooine Boonta Classic', provisional_code=True),
+    3: dict(code='td', name='Tatooine Boonta Classic', provisional_code=False),
     4: dict(code='ka', name='Kaadu oval (not a race in the arcade)', provisional_code=True),
 }
 
@@ -84,6 +98,9 @@ DONOR_BY_CLASS = {'A': 'TA', 'B': 'TB', 'C': 'TC'}   # conversion-spec 1.4 (.tun
 # ------------------------------------------------------------------ generated-rule constants
 AI_TRACKWIDTH = 100.0      # most common original AI TrackWidth (9 of 13)
 AI_WALL_CLEAR_FT = 20.0    # racing line distance from the drivable-floor edge (pod 15 ft clearance + margin)
+AI_BODY_CLEAR_FT = 45.0    # racing line distance from a free-standing wall (pod 15 ft + 30 ft: AI pods hold their line within
+                           # 20..27 ft nine times out of ten, logged on ua and lc)
+MAP_BODY_CLEAR_FT = 30.0   # map line (resets, wrong-way arrow) distance from a free-standing wall
 AI_MIN_HALF = 30.0         # originals: smallest effective AI half-width ~20 ft
 MAP_TRACKWIDTH = 200.0     # original map TrackWidth 200-300
 # (ZONE_LENGTH_FT retired: zones are slabs on the geometry grid, trk_slabs.py)
@@ -292,6 +309,34 @@ class Conv:
         self.files[name] = data
         self.prov[name] = prov
 
+    def stat_walls(self):
+        """STAT: the arcade's second collision set (race-data.md 6 / 16): vertical wall polygons the pod
+        physics reads (f_0C102378 / f_0C102992 / f_0C10586C) - e.g. Etti IV's centre divider, which has
+        collision floor under it and no 0x8000 strip. Headers from the literal pool of the course
+        loader f_0C142D98 (@0C142E34: SA_COURSE2, SA_COURSE4, S_ETTI4); courses 2 and 4 have none [A].
+        -> Revenge triangles (3, 3), facing as the arcade plane normal."""
+        hdr = STAT_HEADERS.get(self.course)
+        if hdr is None:
+            return []
+        E_ = open(os.path.join(SCR, 'img', 'eprom.bin'), 'rb').read()
+        EB = 0x0C00FC00
+        n_poly, arr = struct.unpack_from('<2I', E_, hdr + 4 - EB)
+        out = []
+        for i_ in range(n_poly):
+            v_ = struct.unpack_from('<4f12fI', E_, arr + 68 * i_ - EB)
+            pl = np.array(v_[:3]); Q4 = np.array(v_[4:16]).reshape(4, 3)
+            polys = [Q4[[0, 1, 2]]] if np.allclose(Q4[3], Q4[0]) else [Q4[[0, 1, 2]], Q4[[0, 2, 3]]]
+            for tri in polys:
+                q = self.X(tri)
+                nr = np.cross(q[1] - q[0], q[2] - q[0])
+                if np.linalg.norm(nr) < 1e-9:
+                    continue
+                want = a2r_space.normals(pl, self.XF)          # the arcade plane normal, Revenge frame
+                if nr @ want < 0:
+                    q = q[[0, 2, 1]]
+                out.append(q)
+        return out
+
     # -------------------------------------------------- run
     def run(self):
         centre_all, guide_all = parse_race_paths()
@@ -386,6 +431,40 @@ class Conv:
                         q = q + shift * R[k][[0, 2]]; rl_shifted += 1
                 RL[k] = q
 
+        # ---- both lines go round free-standing walls (trk_avoid.py). A forked stretch already goes round its divider.
+        stat = self.stat_walls()
+        bodies = trk_avoid.outlines(stat, lambda x, z: C[int(np.argmin((cxz[:, 0] - x) ** 2 + (cxz[:, 1] - z) ** 2))][1])
+        R2 = R[:, [0, 2]]
+        ML = cxz.copy()                                    # the map line: the centre line, moved where it must be
+        map_off = np.zeros(n)
+        ai_free = np.full((n, 2), np.inf)
+        if bodies:
+            forked = np.zeros(n, bool)
+            if self.course in AI_LANE_SPLITS:
+                s_lo, s_hi = AI_LANE_SPLITS[self.course][:2]
+                forked[s_lo:s_hi + 2] = True
+            room = np.zeros((n, 2))                        # drivable floor either side of the centre line
+            for k in range(n):
+                ids = np.concatenate([sect_tris[(sec_of[k] + d_) % nsec] for d_ in (-1, 0, 1)])
+                T3 = tris[ids[floor[ids]]]; A3 = T3; B3 = np.roll(T3, -1, axis=1)
+                f3 = np.array([-R[k][2], 0.0, R[k][0]])
+                da = (A3 - C[k]) @ f3; db = (B3 - C[k]) @ f3
+                with np.errstate(all='ignore'):
+                    tt = np.where(np.abs(da - db) > 1e-9, da / (da - db), 0.5)
+                Pt = A3 + (B3 - A3) * tt[..., None]
+                ok3 = ((da * db) <= 0) & (np.abs(Pt[..., 1] - C[k][1]) < 300.0)
+                if ok3.any():
+                    lat3 = (Pt - C[k]) @ R[k]
+                    room[k] = lat3[ok3].min() + AI_WALL_CLEAR_FT, lat3[ok3].max() - AI_WALL_CLEAR_FT
+            v0 = ((RL - cxz) * R2).sum(1)
+            ai_off, ai_free = trk_avoid.shift_line(RL, R2, room - v0[:, None], bodies, AI_BODY_CLEAR_FT, forked)
+            map_off, _ = trk_avoid.shift_line(cxz, R2, room, bodies, MAP_BODY_CLEAR_FT, forked)
+            RL = RL + ai_off[:, None] * R2
+            ML = ML + map_off[:, None] * R2
+            self.flags.append('free-standing walls: %d outlines at pod height; the AI line goes round them at %d of %d points (at most '
+                              '%.0f ft), the map line at %d (at most %.0f ft) [G, trk_avoid.py]'
+                              % (len(bodies), int((ai_off != 0).sum()), n, np.abs(ai_off).max(), int((map_off != 0).sum()), np.abs(map_off).max()))
+
         # ---- node selection (shared by AI and map splines); chords follow the centre line AND the
         # racing line within the tolerance
         tol = NODE_TOLERANCE
@@ -403,13 +482,14 @@ class Conv:
                     for j in range(last + 1, i):
                         w = (C[order[j]] - a)[[0, 2]]
                         dev = max(dev, abs(w[0] * u[1] - w[1] * u[0]))
-                    ra, rb = RL[order[last]], RL[order[i]]
-                    rc = np.linalg.norm(rb - ra)
-                    if rc > 0:
-                        ru = (rb - ra) / rc
-                        for j in range(last + 1, i):
-                            w = RL[order[j]] - ra
-                            dev = max(dev, abs(w[0] * ru[1] - w[1] * ru[0]))
+                    for LN in (RL, ML) if map_off.any() else (RL,):
+                        ra, rb = LN[order[last]], LN[order[i]]
+                        rc = np.linalg.norm(rb - ra)
+                        if rc > 0:
+                            ru = (rb - ra) / rc
+                            for j in range(last + 1, i):
+                                w = LN[order[j]] - ra
+                                dev = max(dev, abs(w[0] * ru[1] - w[1] * ru[0]))
                 if d_arc >= NODE_MIN_SPACING and (dev > tol or d_arc > maxsp):
                     sel.append(i - 1 if i - 1 > last else i)
                     last = sel[-1]
@@ -473,6 +553,16 @@ class Conv:
                 map_right[j] = min(map_right[j], 0.5 * d); map_left[j] = min(map_left[j], 0.5 * d)
                 ai_right[j] = min(ai_right[j], 0.5 * d); ai_left[j] = min(ai_left[j], 0.5 * d)
         self.flags.append('AI widths: ' + ai_src + '; map widths: G (collision cross-section + %.0f ft, clipped to half the distance to other track parts)' % MAP_MARGIN_FT)
+        # map spline nodes: the centre line, or its way round a free-standing wall; its gates keep their ends
+        PM = P.copy()
+        mo = map_off[ai_idx]
+        for j in np.flatnonzero(mo):
+            k = ai_idx[j]
+            ids = np.concatenate([sect_tris[(sec_of[k] + d_) % nsec] for d_ in (-1, 0, 1)])
+            h = heights_under(tris[ids[floor[ids]]], *ML[k])
+            PM[j] = (ML[k][0], h[np.argmin(np.abs(h - C[k][1]))] if len(h) else C[k][1], ML[k][1])
+        map_right = np.where(mo != 0, np.maximum(map_right - mo, 1.0), map_right)
+        map_left = np.where(mo != 0, np.maximum(map_left + mo, 1.0), map_left)
 
         # ---- AI racing line (race-data.md 13): lateral 0..1 between the guide edge lists per segment
         curves = parse_racing_lines()
@@ -513,6 +603,11 @@ class Conv:
                 a = np.dot(np.r_[gl[k][0] - q[0], 0, gl[k][1] - q[1]], R[k])
                 b = np.dot(np.r_[gr[k][0] - q[0], 0, gr[k][1] - q[1]], R[k])
                 ai_right[j] = max(a, b, AI_MIN_HALF); ai_left[j] = max(-min(a, b), AI_MIN_HALF)
+                # a gate ends before a free-standing wall anywhere between the nodes either side of it
+                k0, k1 = ai_idx[(j - 1) % K], ai_idx[(j + 1) % K]
+                span = [(k0 + i_) % n for i_ in range((k1 - k0) % n + 1)]
+                fl_, fr_ = ai_free[span].min(0) - trk_avoid.POD_CLEAR
+                ai_left[j] = min(ai_left[j], max(fl_, AI_MIN_HALF)); ai_right[j] = min(ai_right[j], max(fr_, AI_MIN_HALF))
             self.flags.append('AI racing line: %d arcade line points moved inward to stay %.0f ft inside the drivable floor (walls stand on its edges) [G]' % (shifted, AI_WALL_CLEAR_FT))
             self.flags.append('AI gate half-widths: distance from the racing line to each AI edge, at least %.0f ft (the arcade line often runs on an edge) [A, G floor]' % AI_MIN_HALF)
             self.flags.append('AI spline positions: A-derived arcade racing line (curve @0C2F9260+ per course, lateral between the AI edge lists, race-data.md 13); widths to those edges [A]')
@@ -560,6 +655,10 @@ class Conv:
             a = (P[j] - P[prv[j]])[[0, 2]]; b = (P[nxt[j]] - P[j])[[0, 2]]
             ang = math.acos(max(-1, min(1, a @ b / np.linalg.norm(a) / np.linalg.norm(b))))
             rad = 0.5 * (np.linalg.norm(a) + np.linalg.norm(b)) / max(ang, 1e-6)
+            if bodies and ai_off[[ai_idx[prv[j]], ai_idx[j], ai_idx[nxt[j]]]].any():      # its way round a wall may turn tighter
+                a = (PA[j] - PA[prv[j]])[[0, 2]]; b = (PA[nxt[j]] - PA[j])[[0, 2]]
+                ang = math.acos(max(-1, min(1, a @ b / np.linalg.norm(a) / np.linalg.norm(b))))
+                rad = min(rad, 0.5 * (np.linalg.norm(a) + np.linalg.norm(b)) / max(ang, 1e-6))
             speed[j] = 300.0 if rad < 300 else 400.0 if rad < 500 else 600.0
         self.flags.append('SpeedLimit: G (600; 400 below 500 ft turn radius; 300 below 300 ft; original values are hand-set 200-1000)')
         sfrac = (lap - dtf) % lap / lap
@@ -575,11 +674,11 @@ class Conv:
             return out
 
         def spline(kind):
-            Q = PA if kind == 'a' else P
+            Q = PA if kind == 'a' else PM
             if kind == 'm' and lane is not None:
                 # the map spline forks around the same obstacle (originals fork both splines): main
                 # nodes on lane A, branch on lane B, so resets and the map arrow never sit inside it
-                Q = P.copy(); Q[lane['js']] = lane['A']
+                Q = PM.copy(); Q[lane['js']] = lane['A']
             dq = dist_to_finish(Q)
             tw = AI_TRACKWIDTH if kind == 'a' else MAP_TRACKWIDTH
             lw = (ai_left if kind == 'a' else map_left) - tw / 2
@@ -704,7 +803,7 @@ class Conv:
         land_files = [f for f in gman['files'] if '_sky_' not in f['file']]
         pc = np.array([(np.array(f['bounds_min']) + np.array(f['bounds_max'])) / 2 for f in land_files])
         pcell = np.floor(pc[:, [0, 2]] / trk_slabs.CELL).astype(int)
-        nodes_all = np.vstack([P, PA] + ([lane['B']] if lane is not None else []))
+        nodes_all = np.vstack([P, PA] + ([lane['B']] if lane is not None else []) + ([PM] if map_off.any() else []))
         # start grid: centre line from GRID_CLEAR_FT behind map node 0 up to node 0, 100 ft either side
         gpts = [P[0]]
         k_ = start
@@ -828,40 +927,23 @@ class Conv:
                 q = [x[[0, 2, 1]] for x in q]
             for z_ in tri_zones[inner_t]:
                 wall_tris[z_].extend(q)
-        # STAT: the arcade's second collision set (race-data.md 6 / 16): vertical wall polygons the pod
-        # physics reads (f_0C102378 / f_0C102992 / f_0C10586C) - e.g. Etti IV's centre divider, which has
-        # collision floor under it and no 0x8000 strip. Headers from the literal pool of the course
-        # loader f_0C142D98 (@0C142E34: SA_COURSE2, SA_COURSE4, S_ETTI4); courses 2 and 4 have none [A].
+        # STAT: free-standing wall polygons (stat_walls), in the zones of the floor near them
         n_stat = 0
         hdr = STAT_HEADERS.get(self.course)
         if hdr is not None:
-            E_ = open(os.path.join(SCR, 'img', 'eprom.bin'), 'rb').read()
-            EB = 0x0C00FC00
-            n_poly, arr = struct.unpack_from('<2I', E_, hdr + 4 - EB)
             cent_floor = TC.mean(1)
-            for i_ in range(n_poly):
-                v_ = struct.unpack_from('<4f12fI', E_, arr + 68 * i_ - EB)
-                pl = np.array(v_[:3]); Q4 = np.array(v_[4:16]).reshape(4, 3)
-                polys = [Q4[[0, 1, 2]]] if np.allclose(Q4[3], Q4[0]) else [Q4[[0, 1, 2]], Q4[[0, 2, 3]]]
-                for tri in polys:
-                    q = self.X(tri)
-                    nr = np.cross(q[1] - q[0], q[2] - q[0])
-                    if np.linalg.norm(nr) < 1e-9:
-                        continue
-                    want = a2r_space.normals(pl, self.XF)          # the arcade plane normal, Revenge frame
-                    if nr @ want < 0:
-                        q = q[[0, 2, 1]]
-                    c_ = q.mean(0)
-                    d2 = np.sum((cent_floor[:, [0, 2]] - c_[[0, 2]]) ** 2, 1)
-                    near = np.flatnonzero(d2 < 60.0 ** 2)
-                    if not len(near):
-                        near = [int(np.argmin(d2))]
-                    zs = set()
-                    for t_ in near:
-                        zs |= tri_zones[t_]
-                    for z_ in zs:
-                        wall_tris[z_].append(q)
-                    n_stat += 1
+            for q in stat:
+                c_ = q.mean(0)
+                d2 = np.sum((cent_floor[:, [0, 2]] - c_[[0, 2]]) ** 2, 1)
+                near = np.flatnonzero(d2 < 60.0 ** 2)
+                if not len(near):
+                    near = [int(np.argmin(d2))]
+                zs = set()
+                for t_ in near:
+                    zs |= tri_zones[t_]
+                for z_ in zs:
+                    wall_tris[z_].append(q)
+                n_stat += 1
             self.flags.append('STAT: %d arcade wall polygons (header @%08X, f_0C142D98 literal pool) -> collision walls, '
                               'facing as the arcade plane normal, in the zones of the floor within 60 ft [A geometry, G zones]'
                               % (n_stat, hdr))
@@ -963,6 +1045,10 @@ class Conv:
             self.flags.append('hook +44 static objects: %d placements -> %d PSG, %d new textures; placement = object x scale + (x, y, z), '
                               'the 4th value is a scale (f_0C146F3A multiplies the bounding radius by it at 0C146FCC) [A, A-derived]' % (
                                   len(hk['placements']), len(hk['psg']), len(hk['textures'])))
+        if hk['later_laps']:
+            self.flags.append('lap lamps: the start gantry keeps the arcade first-lap lamp; the arcade swaps it on %s, which one '
+                              'fixed course scene cannot [A, known gap]' %
+                              ', '.join('lap %d (obj %s)' % (p['lap'], p['obj']) for p in hk['later_laps']))
         for z in models:   # visual pieces first in each zone, then its collision models
             models[z] = vis.get(z, []) + models[z]
         self.report['visual_models'] = sum(1 for f in gman['files'] if '_sky_' not in f['file'])
@@ -1054,6 +1140,10 @@ class Conv:
                 ('InitialZone', str(int(slabs.zone(wq)))), ('EmitsLight', '1'),
                 ('Attenuation', '1.000000,0.000000,0.000400'), ('HasLightFlare', '0')]))
         fog_rgb = self.sky_horizon     # clear colour under the sky = fog colour: matched to the sky horizon
+        if self.course in FOG_FRACTIONS:
+            fog = [(k_, v_) for k_, v_ in zip(('Visibility', 'Haziness'), FOG_FRACTIONS[self.course]) if v_ is not None]
+        else:
+            fog = fog_keys(hook['fog_near'] * self.XF['scale'], hook['fog_far'] * self.XF['scale']) if hook else [('Visibility', '0.5')]
         scn += [
             ('Environment', [('TerrainWidth', '5'), ('TerrainBreadth', '5'),
                              ('TerrainWidthScale', '24.0'), ('TerrainBreadthScale', '24.0'),
@@ -1067,9 +1157,7 @@ class Conv:
                         ('HasLensFlare', 'T' if flare else 'F'), ('LensFlareColorRGB', '255,255,240'), ('LensFlareBrightness', '1.0'),
                         ('LensFlareLayersVisible', 'T,T,T,T,T')])] + point_lights + [
             ('GhostOpacity', [('Reset', '0.40'), ('Ghost', '0.53')]),
-            ('Fog', [('ColorRGB', '%d,%d,%d' % tuple(fog_rgb))] +
-                    ([('Visibility', FOG_FRACTIONS[self.course][0]), ('Haziness', FOG_FRACTIONS[self.course][1])]
-                     if self.course in FOG_FRACTIONS else [('Visibility', '0.5')])),
+            ('Fog', [('ColorRGB', '%d,%d,%d' % tuple(fog_rgb))] + fog),
             ('CSCameras', [('NumberOfCameras', '0')]),
         ] + gc_terrain
         self.flags += [
@@ -1077,13 +1165,13 @@ class Conv:
             'collision sectors (track slices) read from the course: %d [A]' % nsec,
             'Lights: Light1 ambient %s = median arcade material ambient [A]' % (amb,),
             ('Fog: ColorRGB %s = the sky horizon colour (it is also the clear colour under the sky cube) [A-derived]; '
-             'arcade fog colour %s (hook +40) recorded, not used; arcade fog near/far %s units = %s ft; '
-             'Visibility 0.5 from GC [D] (mapping from distances to Visibility unknown)' % (
-                 fog_rgb, hook['fog_rgb'], (hook['fog_near'], hook['fog_far']) if hook else '-',
-                 (hook['fog_near'] * self.XF['scale'], hook['fog_far'] * self.XF['scale']) if hook else '-')) if hook else
+             'arcade fog colour %s (hook +40) recorded, not used; arcade fog near/far %s units = %s ft' % (
+                 fog_rgb, hook['fog_rgb'], (hook['fog_near'], hook['fog_far']),
+                 (hook['fog_near'] * self.XF['scale'], hook['fog_far'] * self.XF['scale']))) if hook else
             'Fog: GC values [D] (no arcade fog entry)',
-            ('Fog: Visibility %s / Haziness %s by user decision (no distance fog) [user]' % FOG_FRACTIONS[self.course])
-            if self.course in FOG_FRACTIONS else 'Fog: Visibility 0.5 [D]',
+            'Fog keys: %s %s' % (', '.join('%s %s' % kv for kv in fog),
+                                 'as decided for this course (FOG_FRACTIONS) [user]' if self.course in FOG_FRACTIONS else
+                                 '= the arcade fog start and end through the port rule (fog_keys) [A]' if hook else '[D]'),
 ('Light2 = arcade light 0: vector %s, colour %s (race-data.md 20) [A], mirrored with the course; flags GC [D]; '
              'HasLensFlare %s (arcade sun lens flare on courses 0, 1, 3, 4, race-data.md 18) [A]' % (dl[0][0], dl[0][1], 'T' if flare else 'F'))
             if dl else 'Light2 sun G (no arcade light entry)',
@@ -1223,8 +1311,9 @@ class Conv:
             ('AUDIO\\SPEECH\\DAX\\TRACKS\\<planet>\\*.VAG, audio\\introAud.ini events', 'no Revenge announcer lines for this course'),
             ('race music, AUDIO\\MUSIC\\RACE\\INTROS\\*_INT.VAG', 'arcade SPSD stream %s (race-select table) needs the Revenge music container' %
              {0: 20, 1: 6, 2: 19, 3: 1}.get(self.course, '-')),
-            ('fog Visibility/Haziness, per-block fog factors (hook +48), arcade fill lights',
-             'fog colour, sun, flare and point lights are in; the fog near/far -> Visibility mapping, the +48 block factors and a second directional light have no proven Revenge mapping'),
+            ('arcade fill lights',
+             'fog, sun, flare and point lights are in; a second directional light has no proven Revenge mapping. Nothing to convert in the '
+             'per-block factors (hook +48): they weight the arcade nearest-first choice of landscape blocks (race-data.md 15), which the zones replace'),
         ]
 
         # ---- packing under an original Revenge code: ship that course's own pinned files

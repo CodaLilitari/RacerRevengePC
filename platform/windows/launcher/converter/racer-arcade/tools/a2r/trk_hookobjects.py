@@ -1,5 +1,5 @@
 r"""Extra static objects that the arcade's per-course hook +44 loads and places
-(notes\race-hooks.txt, race-data.md 15): courses 0 and 3. Converted to PSG/PST/PSM with the
+(notes\race-hooks.txt, written by tools\hookplace.py; race-data.md 15). Converted to PSG/PST/PSM with the
 geometry helper's own pipeline (geo_course helpers, geo_encode, geo_pst, geo_psm: used, not changed)
 and placed as world pieces like the landscape.
 
@@ -26,10 +26,9 @@ import geo_pst  # noqa: E402
 import geo_psm  # noqa: E402
 
 EC, HM = GC.EC, GC.HM
-HOOK_OF_COURSE = {0: 'f_0C147078', 3: 'f_0C147430'}   # landscape +44 per course (race-hooks.txt header)
-
 
 def parse_placements():
+    """-> {routine: [placement]}. A placement drawn only on a later lap carries lap = 2, 3 (else 1)."""
     txt = open(os.path.join(SCR, 'notes', 'race-hooks.txt')).read()
     out = {}
     cur = None
@@ -37,12 +36,12 @@ def parse_placements():
         m = re.match(r'== hook (f_[0-9A-F]+)', ln)
         if m:
             cur = m.group(1); out[cur] = []; continue
-        m = re.match(r'\s+place @([0-9A-F]+) obj (E?\d+) .*fr4..7 = ([-\d.]+), ([-\d.]+), ([-\d.]+), ([-\d.]+)', ln)
+        m = re.match(r'\s+(?:place|lap (\d)) @([0-9A-F]+) obj (E?\d+) .*fr4..7 = ([-\d.]+), ([-\d.]+), ([-\d.]+), ([-\d.]+)', ln)
         if m and cur:
-            oid = m.group(2)
+            oid = m.group(3)
             oid = (0x40000000 | int(oid[1:])) if oid.startswith('E') else int(oid)
-            out[cur].append(dict(at=m.group(1), obj=oid, pos=tuple(float(m.group(k)) for k in (3, 4, 5)),
-                                 scale=float(m.group(6))))
+            out[cur].append(dict(at=m.group(2), obj=oid, pos=tuple(float(m.group(k)) for k in (4, 5, 6)),
+                                 scale=float(m.group(7)), lap=int(m.group(1) or 1)))
     return out
 
 
@@ -90,14 +89,17 @@ def object_triangles(oid, texlist):
 
 
 def convert(N, X, code, existing_materials):
-    """-> dict(psg=[(name, bytes, info)], textures=[(material, pst bytes, psm bytes)], placements=[...])."""
-    hook = HOOK_OF_COURSE.get(N)
-    res = dict(psg=[], textures=[], placements=[])
-    if not hook:
-        return res
-    pl = parse_placements().get(hook, [])
+    """-> dict(psg=[(name, bytes, info)], textures=[(material, pst bytes, psm bytes)], placements=[...],
+    later_laps=[...]). Course archives hold one fixed scene, so it is the arcade's first-lap one; what the
+    arcade draws only on later laps (the lap lamps) is returned in later_laps and not converted."""
+    res = dict(psg=[], textures=[], placements=[], later_laps=[])
     land, coll, stat = EC.w(0x0C3E4B30 + 12 * N, 3)
     L = EC.w(0x0C3E7FF8 + 52 * land, 13)
+    pl = parse_placements().get('f_%08X' % L[11], [])       # +44: the course's own placement routine
+    if not pl:
+        return res
+    res['later_laps'] = [dict(p, obj=EC.idname(p['obj'])) for p in pl if p['lap'] > 1]
+    pl = [p for p in pl if p['lap'] == 1]
     ts = EC.rec('texset', L[0])
     texlist = [EC.w(ts[1] + 12 * k, 3)[0] for k in range(ts[2])] if ts[1] else []
     mats_used = set()

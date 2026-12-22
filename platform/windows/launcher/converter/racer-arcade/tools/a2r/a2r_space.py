@@ -25,8 +25,8 @@ MIRROR_Z = True      # geo_handedness.py: arcade right-handed, Revenge left-hand
 MIN_CORNER = 2000.0  # landscape minimum corner (x, z) in Revenge feet
 BASE_Y = 1000.0      # Revenge y of arcade y = 0 (generated)
 
-# Revenge course code per arcade course (data). eb / lc: conversion-spec.md 2.1;
-# ua / td / ka: provisional until Phase 5.
+# Revenge course code per arcade course (data). eb / lc: conversion-spec.md 2.1; ua / td: the two Tatooine
+# packages; ka: provisional (course 4 is not a race in the arcade).
 CODES = {0: 'ua', 1: 'eb', 2: 'lc', 3: 'td', 4: 'ka'}
 
 REVENGE_CODES = ('ta', 'tb', 'tc', 'ra', 'rc', 'ma', 'mb', 'mc', 'ga', 'gb', 'gc', 'sa', 'sc')

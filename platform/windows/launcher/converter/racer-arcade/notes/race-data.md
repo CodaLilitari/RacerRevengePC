@@ -13,10 +13,13 @@
   | 4 Kaadu | 255,255,255 | 1000 | 8000 | @0C3E8500 (0.5,0.4,0.025) |
 
 - **+44 = extra static objects** (r4=1: load; r4=0: draw every frame with hard-coded transforms
-  through f_0C146F3A(ctx, obj, x, y, z, a); a = 4th float, guess yaw in degrees). Full dump:
-  `notes\race-hooks.txt` (tools\hookplace.py). Course 0 loads objects 1229-1237 and 1240 and places
+  through f_0C146F3A(ctx, obj, x, y, z, a); a = 4th float, a uniform scale, see trk_hookobjects.py).
+  `tools\hookplace.py` runs each routine from the ROM and writes the full dump, `notes\race-hooks.txt`.
+  Course 0 loads objects 1229-1237 and 1240 and places
   e.g. obj 1229 at (-100,0,380), (-70,0,200), (-65,0,-260), obj 1235 at (-150,0,710), obj 1237 at
-  (50,5,-408). Course 3 loads 1241-1251, 1254, E3-E5 (15 objects, 16 placements). Courses 1 and 2
+  (50,5,-408). Course 3 loads 1241-1251, 1254, E3-E5 (15 objects, 16 placements). On both, three of the
+  placements are the start gantry's lap lamps, one drawn at a time by laps finished (race state
+  f_0C149908() +88): objs 1232 / 1233 / 1234 on course 0, 1245 / 1246 / 1247 on course 3. Courses 1 and 2
   place nothing here; their +44 rotates an object by 3/4096 turn per frame (f_0C015000) and
   overrides the landscape draw count by player sector (below).
 - **Landscape draw count** = landscape state +0xA180 (default = landscape record +36: 104, 32, 70,
@@ -25,9 +28,11 @@
   course 0 (+48) sector > 215 -> 65.
 - **+48 = per-block float table**: landscape state +260 holds 1024 floats set to 1.0 at
   InitLandscape (0C1480EA). Course 0's +48 (0C1477B4) writes 0.4 for entries 49..55, 59..64,
-  76..81, 84..88, 91..93, 109..112; course 3's (0C14788C) writes 0.25 / 0.4 ranges. Read by the
-  landscape drawer f_0C147CA2 together with the fog window (guess: per-block fog/brightness factor
-  for tunnels and canyons).
+  76..81, 84..88, 91..93, 109..112; course 3's (0C14788C) writes 0.25 / 0.4 ranges. f_0C147CA2
+  multiplies each block's view distance by its factor (0C147D6A, stored at block record +28), and the
+  blocks are sorted by that value (compare 0C147BF4) before the drawer f_0C147938 draws the first
+  "draw count" of them. So a factor below 1 keeps tunnel and canyon blocks inside the count from
+  farther away; it changes no fog and no brightness.
 
 ## 20. Lights (SetLight f_0C145A0E, decoded; dump tool tools\lightdump.py)
 
