@@ -403,7 +403,10 @@ public:
         const bool taIntro=song==25u;
         if(taIntro&&!taIntroMusicEnabled_)return rejected(r,Result::UnsupportedEvent);
         if(practice&&!practiceMusicEnabled_)return rejected(r,Result::UnsupportedEvent);
-        if(contact&&!contactMusicEnabled_)return rejected(r,Result::UnsupportedEvent);
+        //1A4900 turns every song but 44/45 away outside mode 1, before anything
+        //else is read. Practice prepares no contact songs, and may not fail for
+        //the lack of them: its request goes on to the plan's own Suppressed.
+        if(contact&&!contactMusicEnabled_&&liveMode11258==1u)return rejected(r,Result::UnsupportedEvent);
         //1A46E0 reads existing mode/timer directly. Do not synthesize an
         //activity update before collision admission or the timer refresh.
         if(contact||practice){
