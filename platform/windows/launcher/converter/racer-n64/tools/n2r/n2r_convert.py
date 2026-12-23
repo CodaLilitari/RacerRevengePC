@@ -21,7 +21,7 @@ import shutil
 import sys
 
 import numpy as np
-from scipy.spatial import cKDTree
+from scipy.spatial import ConvexHull, cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 N64 = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -52,6 +52,7 @@ AI_TRACKWIDTH = 100.0     # a2r / most common original AI TrackWidth
 MAP_TRACKWIDTH = 200.0
 AI_WALL_CLEAR_FT = 20.0   # a2r: racing line kept 20 ft inside the drivable floor
 AI_MIN_HALF = 30.0
+AI_GAP_HALF = 5.0         # ... in a gap between walls that the narrowest lane (2 x AI_MIN_HALF) does not fit through [G]
 MAP_MARGIN_FT = 30.0
 ZONE_LENGTH_FT = 4000.0   # a2r / originals 3.7-5.4k ft of lap per zone
 GRID_CLEAR_FT = 300.0     # start grid reaches 200 ft behind map node 0
@@ -66,6 +67,9 @@ NODE_TOLERANCE = 6.0
 NODE_MAX_SPACING = 400.0
 NODE_MIN_SPACING = 60.0
 MAX_NODES = 250
+NODE_TOLERANCE_WIDE = 20.0 # (N64 units) a course whose line needs a wider chord than this to stay within MAX_NODES may use
+MAX_NODES_LONG = 290       # this many instead: stock TC's AI route has 293 nodes, and the port's route reader takes up to 1,024 nodes
+                           # and 64 KB of text (undertrack_reposition50et.h), about 315 nodes as written here
 PROGRESS_FRACTIONS = (0.02, 0.25, 0.5, 0.75, 0.97)
 TV_SPACING_FT = 1800.0
 ZONE_OVERLAP_FT = 150.0   # a collision triangle belongs to every zone with a lane sample this close
@@ -94,6 +98,23 @@ CUT_FPS = 30.0            # cut-camera frames per second (frameCount30 in the po
 N64_TERRAIN = (('Slip', 'traction', 0.2), ('Swst', 'friction', 0.1), ('Slow', 'friction', 0.75))
 N64_SPEED_BONUS = (('Fast', 200.0),)
 N64_NO_DUST = ('Mirr', 'Soft')
+# Forks where the N64 decides for its computer pods: they draw one of the two links at random every frame, but inside these parts of
+# the lap (fractions, 0x800AD648..0x800AD67C; PC swrRace_AutopilotSteer 0x46AF20) they get link 0 or 1. Keyed as the original keys it
+# (race set-up, PC 0x4667E0: planet, planet track). Written the way the stock courses do it: NodeBlocked on the node the pods must not take,
+# AI route only. Its rule for the first 1 % of the race on three Ando Prime courses (the whole field would take a gap 70 ft wide right after
+# the start) holds in every lap here, because Revenge has nothing for one lap only.
+_ANDO, _BAROO = ((0.0, 0.01, 0), (0.07, 0.14, 0)), ((0.53, 0.54, 0), (0.55, 0.57, 0))
+AI_FORK_LINK = {(1, 0): _ANDO, (1, 1): _ANDO, (1, 2): _ANDO, (3, 1): ((0.093, 0.108, 1),), (3, 2): ((0.063, 0.072, 1),),
+                (4, 0): _BAROO, (4, 1): ((0.27, 0.29, 0),), (4, 2): ((0.72, 0.73, 0),)}
+# Forks where Revenge's pilots need the same help, from test races with eight of them: nearly every pilot sent down the second road stopped
+# dead on it, or never got onto it. The roads part too soon after the fork (the divider behind the pillar tunnel on Aquilaris Classic and
+# Sunken City; the ramp over the lower road on Executioner; the plate over the mouth of the lower road on Zugga Challenge, which leaves only
+# the edges open), it leads at a post, a wall or a kerb (Fire Mountain Rally, Spice Mine Run, Executioner, Zugga Challenge, Sebulba's Legacy)
+# or over a jump that pods fall short of (Sunken City). The twin tunnels on Aquilaris have sliding doors that leave one of them open and shut
+# the other: there the pilots take the one that is open when the race starts (N64 points 26, 29 and 51).
+# {N64 point of the fork: link the pilots take}; a player can take either [G, from test races]
+AI_FORK_KEEP = {(2, 0): {18: 0, 26: 1}, (2, 1): {20: 0, 29: 1, 52: 0}, (2, 2): {51: 0}, (4, 2): {144: 0}, (5, 1): {23: 0}, (5, 2): {15: 0, 35: 0},
+                (6, 1): {28: 0, 79: 0, 80: 0, 81: 0}, (7, 2): {29: 0}}
 RUNUP_FT = 250.0          # a map node is a Revenge reset anchor (228BBC -> 2255B0 puts the pod back on the last map node it
                           # crossed): no node closer than this before a gap in the floor on its link, so a reset pod can
                           # build speed before the gap (the N64 respawn search steps past NRSp / Fall ground, 0x80070BBC) [G]
@@ -101,6 +122,11 @@ FAR_GRAPH_FT = 1500.0     # widths are clipped against lane samples farther than
 MIN_HEIGHT_FT = 100.0     # lowest collision / racing line / visual point kept at least this far above Revenge's y = 0 reset [G]
 MOVER_NEAR_FT = 120.0     # lane nodes this close (horizontally) to moving scenery written in one pose are checked [G]
 MOVER_CLEAR_FT = 30.0     # wanted clearance of the AI lane from it at pod height [G]
+MOVER_LOW_FT = 40.0       # a pod touches what is lower than this over the road [G]
+MOVER_ROAD_FT = 300.0     # and this near the lane
+ROCK_CLEAR_FT = 35.0      # a flown line passes an asteroid and the tube at this distance: pods are about 20 ft wide and follow it within 15 ft [G]
+ROCK_MAX_FT = 600.0
+MOVER_ON_LANE = 0.9       # share of its loop an object spends on the lane before the lane moves aside [G]
 FLIGHT_WIDTH_CAP_FT = 300.0  # zero-g flight: lane half-width = horizontal clearance to any collision face at the line, capped [G]
 # N64 intro FOV (n64-loader-re.md 5): cMan 'Load' sets zoom +0x2B0 = 100 (0x80043F00); the pre-race camera mode 7
 # (0x80041258) writes -1 each frame and the viewport keeps its last FOV (0x80086730 only stores a value > 0), so the
@@ -169,6 +195,49 @@ class FloorIndex:
         h = self.heights(x, z)
         h = h[np.abs(h - y) <= tol]
         return float(h[np.argmin(np.abs(h - y))]) if len(h) else None
+
+
+def section(T, p, n):
+    """segments in which triangles T cross the plane through p with normal n -> (k, 2, 3)"""
+    d = (T - p) @ n
+    out = []
+    for t, s in zip(T[(d.min(1) < 0) & (d.max(1) > 0)], d[(d.min(1) < 0) & (d.max(1) > 0)]):
+        q = [t[i] + (t[(i + 1) % 3] - t[i]) * (s[i] / (s[i] - s[(i + 1) % 3])) for i in range(3) if (s[i] <= 0) != (s[(i + 1) % 3] <= 0)]
+        if len(q) == 2:
+            out.append(q)
+    return np.array(out).reshape(-1, 2, 3)
+
+
+def seg_dist(Q, S):
+    """distance of the 2D points Q to the nearest of the segments S (k, 2, 2)"""
+    out = np.full(len(Q), np.inf)
+    for a, b in S:
+        e = b - a
+        t = np.clip((Q - a) @ e / max(float(e @ e), 1e-9), 0, 1)
+        out = np.minimum(out, np.linalg.norm(Q - a - t[:, None] * e, axis=1))
+    return out
+
+
+def crossed(Q, S):
+    """whether the straight way from the origin to each of the 2D points Q crosses one of the segments S"""
+    out = np.zeros(len(Q), bool)
+    for a, b in S:
+        e = b - a
+        den = Q[:, 0] * e[1] - Q[:, 1] * e[0]
+        den = np.where(np.abs(den) < 1e-9, 1e-9, den)
+        t, w = (a[0] * e[1] - a[1] * e[0]) / den, (a[0] * Q[:, 1] - a[1] * Q[:, 0]) / den
+        out |= (t > 0) & (t < 1) & (w >= 0) & (w <= 1)
+    return out
+
+
+def outside(Q, hulls):
+    """distance of the 2D points Q to the nearest of the convex outlines, negative inside"""
+    out = np.full(len(Q), np.inf)
+    for H in hulls:
+        E = np.roll(H, -1, 0) - H
+        cr = E[None, :, 0] * (Q[:, None, 1] - H[None, :, 1]) - E[None, :, 1] * (Q[:, None, 0] - H[None, :, 0])
+        out = np.minimum(out, np.where((cr >= 0).all(1) | (cr <= 0).all(1), -1.0, 1.0) * seg_dist(Q, np.stack([H, np.roll(H, -1, 0)], 1)))
+    return out
 
 
 class WallIndex:
@@ -477,7 +546,7 @@ class Conv:
             topo |= {br['from_point'], br['to_point']}
         Fn = FloorIndex(self.T[self.drive_m])
         wallT = self.T[self.block_m]
-        wc = wallT.mean(1); wtree = cKDTree(wc); wrad = float(np.linalg.norm(wallT - wc[:, None], axis=2).max())
+        wc = wallT.mean(1); wtree = cKDTree(wc); wr = np.linalg.norm(wallT - wc[:, None], axis=2).max(1); wrad = float(wr.max())
 
         WI = WallIndex(wallT)
 
@@ -517,10 +586,24 @@ class Conv:
                     anchors.update((int(run[0]), int(run[distances[run].argmin()]), int(run[-1])))
             return anchors
 
+        def narrow_gaps(C):
+            """the narrowest curve sample of every gap at pod height that the narrowest AI lane (2 x AI_MIN_HALF) does not fit
+            through, like the rock needles on the Boonta courses: without a node there every AI pod runs into the rock."""
+            cl, _, flown = cache[id(C)]
+            close = np.flatnonzero((cl < WallIndex.REACH) & ~flown)
+            ahead = np.gradient(C, axis=0)
+            found = set()
+            for run in np.split(close, np.flatnonzero(np.diff(close) > 1) + 1):
+                width = [sum(self.air_clear(C[k] - np.array([0, self.pod_test_drop, 0]), sg * right_of(ahead[k]), wallT, wc, wr, 2 * AI_MIN_HALF)
+                             for sg in (1.0, -1.0)) for k in run]
+                if width and min(width) < 2 * AI_MIN_HALF:
+                    found.add(int(run[int(np.argmin(width))]))
+            return found
+
         def select(C, forced, tol, maxsp, closed):
             """greedy chord selection over the whole path, forced indices kept; then refined so no chord
             runs closer to a wall than the curve itself does (and never closer than 15 ft when the curve is clear)."""
-            forced = forced | door_anchors(C)
+            forced = forced | door_anchors(C) | gaps[id(C)] | (self.bends | set(self.rock_shift) if C is Cm else set())
             n = len(C)
             end = n if closed else n - 1
             seg = np.linalg.norm(np.diff(np.vstack([C, C[:1]]) if closed else C, axis=0), axis=1)
@@ -545,8 +628,9 @@ class Conv:
                 sel.pop()
             # refinement against the walls
             cl, cf, cfl = cache[id(C)]
-            span_result = {}     # (a_, b_) -> node to add or None: a span's test depends only on its two ends, so a span
-                                 # left unsplit by the previous round is not tested again (same result, far less time)
+            span_result = span_cache.setdefault(id(C), {})     # (a_, b_) -> node to add or None: a span's test depends only on
+                                 # its two ends, so a span tested before, in this round or for a denser choice of nodes, is
+                                 # not tested again (same result, far less time)
             for _ in range(60):
                 added = False
                 bounds_ = sel + [n if closed else n - 1]
@@ -592,7 +676,7 @@ class Conv:
         tol, maxsp, minsp = NODE_TOLERANCE * S_n, NODE_MAX_SPACING * S_n, NODE_MIN_SPACING * S_n
         self.curve_moved = 0
         Cm, at_m = polyline(main, True)
-        cache = {}
+        cache, span_cache, gaps = {}, {}, {}
         # zero-g flight along the line (N64 latch, zero_g_latch): only on a track with ZOn / ZOff floor
         self.has_zero_g = any('ZOn' in s_.split('+') for s_ in set(self.surf[self.floor_m]))
         self._zg_mask = {}
@@ -610,8 +694,17 @@ class Conv:
             fl_m, at_state = np.zeros(len(Cm), bool), {}
 
         def prep(C, fl):
-            cache[id(C)] = (clearance(C), np.array([Fn.below(c, up=10.0, down=self.line_floor_reach) is not None for c in C]), fl)
+            key = (len(C),) + tuple(C[k].tobytes() for k in (0, len(C) // 2, -1))
+            if key not in self.curve_of:          # the route is searched more than once, on the same curves
+                cache[id(C)] = (clearance(C), np.array([Fn.below(c, up=10.0, down=self.line_floor_reach) is not None for c in C]), fl)
+                self.curve_of[key] = (cache[id(C)], narrow_gaps(C), {})
+            cache[id(C)], gaps[id(C)], span_cache[id(C)] = self.curve_of[key]
         prep(Cm, fl_m)
+        if self.on_line is None:
+            self.on_line = self.along_line(Cm - [0.0, self.line_hover, 0.0])
+        if self.rock_shift is None:
+            self.rock_shift = self.round_rocks(Cm, fl_m) if fl_m.any() else {}
+        self.rock_shift.update(self.rock_nodes)
         bpoly = []
         for bid, br in enumerate(g['branches'], 1):
             Cb, at_b = polyline(br['points'], False)
@@ -645,11 +738,14 @@ class Conv:
                              'drop it' % (GRID_PRED_FT, closing_forced))
         while True:
             hover, kind, point_of, node_of = [], [], {}, {}
+            self.gap_nodes = []
             sel = select(Cm, set(at_m[p_] for p_ in main if p_ in topo) | {grid_pred} | edges_m, tol, maxsp, True)
             sel = [k for k in sel if k <= grid_pred]          # no map node in the last GRID_PRED_FT before node 0
             flight = []
             for k in sel:
                 # the exit sample itself is still flown (the pod leaves flight there and follows the line down in Recover): on the line
+                if k in gaps[id(Cm)]:
+                    self.gap_nodes.append(len(hover))
                 hover.append(pred_point if k == grid_pred else Cm[k]); kind.append(0); flight.append(bool(fl_m[k]) or k in exits_m)
             for p_ in main:
                 if at_m[p_] in sel:
@@ -675,6 +771,8 @@ class Conv:
                     sb = [len(Cb) // 2]
                 first = len(hover)
                 for k in sb:
+                    if k in gaps[id(Cb)]:
+                        self.gap_nodes.append(len(hover))
                     hover.append(Cb[k]); kind.append(bid); flight.append(bool(fl_b[k]) or (0 < k and bool(fl_b[k - 1]) and not fl_b[k]))
                 for p_ in p[1:-1]:
                     if at_b[p_] in sb:
@@ -686,8 +784,11 @@ class Conv:
                 nxt[node_of[p[0]]].append(first)
                 branches.append(dict(id=bid, from_point=p[0], to_point=p[-1], first=first, last=last))
                 self.branch_sel.append(dict(points=p, at=at_b, sel=sb, first=first))
-            if len(hover) <= MAX_NODES:
+            if len(hover) <= (MAX_NODES if tol <= NODE_TOLERANCE_WIDE * S_n else MAX_NODES_LONG):
                 break
+            if tol > 64.0 * NODE_TOLERANCE * S_n:
+                raise ValueError('%d route nodes at chord tolerance %.0f ft: the walls and the floor alone need more than %d' % (
+                    len(hover), tol, MAX_NODES_LONG))
             if maxsp < 800.0 * S_n:
                 maxsp = min(800.0 * S_n, maxsp * 1.1)
             else:
@@ -731,6 +832,9 @@ class Conv:
         missing = []
         moved = []
         fl_n = self.node_flight
+        for j, k in enumerate(self.main_sel):
+            if k in self.rock_shift and fl_n[j]:
+                Pn[j] += self.rock_shift[k]
         for j in range(N):
             if fl_n[j]:
                 continue                  # zero-g flight: the node stays on the N64 line (Pn = hover)
@@ -810,6 +914,8 @@ class Conv:
             ext_r[j] = self.walk(Pn[j], R[j]); ext_l[j] = self.walk(Pn[j], -R[j])
         if fl_n.any():
             self.report['zero_g']['flight_half_widths_ft'] = dict(left=np.round(ext_l[fl_n]).tolist(), right=np.round(ext_r[fl_n]).tolist())
+        # a gap counts by the floor walk (4-ft steps) as well: the curve may run higher or lower than its hover height there
+        self.gap_nodes = [j for j in self.gap_nodes if ext_l[j] + ext_r[j] < 2 * AI_MIN_HALF + 8.0]
         # keep the lane AI_WALL_CLEAR_FT inside the floor
         shifted = 0
         PA = Pn.copy()
@@ -818,7 +924,7 @@ class Conv:
                 continue                  # the N64 line is kept exactly in flight
             lo, hi = -ext_l[j], ext_r[j]
             s = 0.0
-            if hi - lo < 2 * AI_WALL_CLEAR_FT:
+            if hi - lo < 2 * AI_WALL_CLEAR_FT or j in self.gap_nodes:
                 s = (lo + hi) / 2
             elif hi < AI_WALL_CLEAR_FT:
                 s = hi - AI_WALL_CLEAR_FT
@@ -864,8 +970,15 @@ class Conv:
             self.report['nodes_moved_clear_of_moving_scenery'] = mv
             self.flags.append('lane: %d nodes moved sideways clear of moving scenery written in one pose (node, clearance before, after, '
                               'offset ft): %s [G]' % (len(mv), mv))
+        self.beside = {}                          # node -> half width of the free strip its lane runs in
+        for r, low in self.on_line:
+            self.lane_beside(r, low, F, PA, R, ext_l, ext_r)
         self.PA, self.R, self.ext_l, self.ext_r = PA, R, ext_l, ext_r
-        # dense lane samples (zones, portals, checks)
+        self.lane_samples()
+
+    def lane_samples(self):
+        """dense samples of the finished lane (zones, portals, checks)"""
+        N, PA = len(self.PA), self.PA
         S, Sn, Sk, St = [], [], [], []
         for j in range(N):
             for n_ in self.nxt[j]:
@@ -874,6 +987,161 @@ class Conv:
                 for t in range(m):
                     S.append(a + (b - a) * t / m); Sn.append(j); Sk.append(n_); St.append(t / m)
         self.S = np.array(S); self.Sn = np.array(Sn); self.Sk = np.array(Sk); self.St = np.array(St)
+
+    def round_rocks(self, line, flown):
+        """In zero gravity every pod flies along the racing line within a few feet, and on Oovo IV that line runs through asteroids: some
+        never break (Vengeance 0x41AF8, whose trigger only its own surface carries; three on Executioner whose gates name another rock),
+        the others stop the first pod that arrives. The line goes round them instead, by the shortest way that leaves ROCK_CLEAR_FT to the
+        rock and to the tube. The rocks stay where they are [G]. -> {curve sample: shift}"""
+        C, moving = self.n64c, {r['node'] for r in (self.hz.rows if self.hazards else []) if r['kind'] != 102}
+        k_ok = np.flatnonzero(flown)
+        self.rocks = []
+        for i, ml in enumerate(C.mesh_list):
+            if not len(k_ok) or not C.mesh_track_ok(i, include_anim=True) or moving & (set(ml['chain_nodes']) | {ml['node']['off']}):
+                continue
+            F = self.P(C.F[C.mesh_of == i])
+            if not 8 <= len(F) <= 60 or np.ptp(F.reshape(-1, 3), axis=0).max() > ROCK_MAX_FT:
+                continue
+            key = [tuple(v) for v in F.reshape(-1, 3).round(1)]
+            edges = [frozenset((key[3 * f + a], key[3 * f + b])) for f in range(len(F)) for a, b in ((0, 1), (1, 2), (2, 0))]
+            if all(edges.count(e) == 2 for e in set(edges)):          # a closed body, not a piece of the tube
+                self.rocks.append(F)
+        out, report = {}, []
+        for F in self.rocks:
+            c = (F.min((0, 1)) + F.max((0, 1))) / 2
+            k = int(k_ok[np.linalg.norm(line[k_ok] - c, axis=1).argmin()])
+            way = self.way_round(line, k, F, line[k])
+            if way is not None:
+                out[k] = way[0]
+                report.append(dict(rock=c.round().tolist(), to_rock_before_ft=round(way[1]), shift_ft=way[0].round().tolist(), clear_ft=round(way[2])))
+        self.rock_report = report
+        return out
+
+    def way_round(self, line, k, F, start):
+        """The free place nearest to point `start` in the plane across the line at curve sample k, clear of rock F, of its neighbours and of
+        the tube along the length of F -> (shift from the line, distance of `start` to the rocks, clearance); None if `start` is clear."""
+        pts = np.unique(F.reshape(-1, 3), axis=0); c = (pts.min(0) + pts.max(0)) / 2
+        n = line[min(k + 2, len(line) - 1)] - line[max(k - 2, 0)]; n /= np.linalg.norm(n)
+        if abs(n[1]) > 0.9:
+            return None                           # a shaft: the gates of the route nodes stand upright, the line stays (Vengeance's boulder)
+        u = np.cross(n, [0.0, 1.0, 0.0]); u /= np.linalg.norm(u)
+        ax = np.stack([u, np.cross(u, n)], 1); half = float(np.abs((pts - c) @ n).max())
+        near = [G for G in self.rocks if np.abs((G.mean((0, 1)) - c) @ n) < half + 100.0 and np.linalg.norm(G.mean((0, 1)) - c) < 600.0]
+        hulls = [q[ConvexHull(q).vertices] for q in ((np.unique(G.reshape(-1, 3), axis=0) - line[k]) @ ax for G in near)]
+        at = (start - line[k]) @ ax
+        before = float(outside(at[None], hulls)[0])
+        if before >= ROCK_CLEAR_FT:
+            return None
+        walls = np.vstack([section(self.T, c + n * d, n) for d in (-half, 0.0, half)] + [np.zeros((0, 2, 3))])
+        walls = (walls - line[k]) @ ax
+        walls = walls[np.abs(walls).max((1, 2)) < 3000.0]
+        g = np.arange(-240.0, 241.0, 6.0); Q = np.stack(np.meshgrid(g, g), -1).reshape(-1, 2)
+        free = np.where(crossed(Q, walls), 0.0, np.minimum(outside(Q, hulls), seg_dist(Q, walls)))
+        clear = free >= ROCK_CLEAR_FT
+        b = int(np.where(clear, np.linalg.norm(Q - at, axis=1), np.inf).argmin()) if clear.any() else int(free.argmax())
+        return (ax @ Q[b], before, float(free[b])) if free[b] > 10.0 else None
+
+    def grazed_rocks(self):
+        """-> {curve sample: shift}: one more node wherever a finished link still comes closer than half of ROCK_CLEAR_FT to a rock beside
+        which its ends are clear (two rocks close together, a long one)."""
+        out = {}
+        for j in range(self.K - 1):
+            n_ = self.nxt[j][0]
+            i0, i1 = self.main_sel[j], self.main_sel[n_]
+            if n_ >= self.K or not (self.node_flight[j] and self.node_flight[n_]) or i1 - i0 < 4 or not {i0, i1} & set(self.rock_shift):
+                continue
+            a, b = self.PA[j], self.PA[n_]
+            Q = a + (b - a) * np.linspace(0, 1, max(3, int(np.linalg.norm(b - a) // 10)))[:, None]
+            best = min(((float(point_tri_dist(q, F).min()), i, f) for f, F in enumerate(self.rocks)
+                        if np.linalg.norm(F.mean((0, 1)) - (a + b) / 2) < 600.0 + np.linalg.norm(b - a) / 2 for i, q in enumerate(Q)), default=(1e9, 0, 0))
+            if best[0] < 0.75 * ROCK_CLEAR_FT:
+                q = Q[best[1]]
+                k = i0 + 1 + int(np.argmin(np.linalg.norm(self.Cm[i0 + 1:i1] - q, axis=1)))
+                way = self.way_round(self.Cm, k, self.rocks[best[2]], q)
+                if way is not None:
+                    out[k] = way[0]
+        return out
+
+    def along_line(self, line):
+        """Objects that drive along the racing line itself through their whole loop (the sandcrawler on Boonta Classic, four minutes up and
+        down one bend): [(row, points of it that a pod can touch, over the loop)]. An object that turns where it stands, crosses the line
+        or passes along it for a while is not among them."""
+        import n2r_anim
+        C, out, tree = self.n64c, [], cKDTree(line)
+        for r in (self.hz.rows if self.hazards else []):
+            faces = C.F[np.isin(C.mesh_of, [i for i, ml in enumerate(C.mesh_list) if ml['mesh']['off'] in r['meshes'] and C.mesh_track_ok(i, include_anim=True)])]
+            if r['kind'] != 'loop' or r.get('parent_stem') or not len(faces):
+                continue
+            poses = [self.P(faces @ A[:3, :3] + A[3, :3]) for _, A in n2r_anim.motion_frames(C.M, r['node'], 1.0)[0]]
+            if max(float(np.linalg.norm((q - poses[0]).mean((0, 1)))) for q in poses) < float(np.linalg.norm(np.ptp(poses[0].reshape(-1, 3), axis=0))):
+                continue
+            low, on = [], 0
+            for q in poses:
+                pts = np.vstack([q.reshape(-1, 3), q.mean(1)] + [(q[:, i] + q[:, (i + 1) % 3]) / 2 for i in range(3)])
+                d, i = tree.query(pts)
+                k = (d < MOVER_ROAD_FT) & (np.abs(pts[:, 1] - line[i][:, 1] - MOVER_LOW_FT / 2) < MOVER_LOW_FT / 2 + 15.0)
+                low.append(pts[k]); on += bool((d[k] < MOVER_CLEAR_FT + AI_MIN_HALF).any())
+            if on >= MOVER_ON_LANE * len(poses):
+                out.append((r, np.vstack(low)))
+        return out
+
+    def lane_beside(self, r, low, F, PA, R, ext_l, ext_r):
+        """Such an object would stop pod after pod: the lane runs beside its path, in the middle of the roomier strip of road [G]."""
+        taken = {}                                # node -> the strip of its cross-section the object uses
+        for j in range(len(PA)):
+            if self.node_flight[j] or j in (0, self.prv[0]):
+                continue
+            d = low - PA[j]; side = d @ R[j]; along = d @ np.cross(R[j], [0.0, 1.0, 0.0])
+            k = (np.abs(along) < MOVER_ROAD_FT / 2) & (np.abs(side) < MOVER_ROAD_FT) & (np.abs(d[:, 1]) < 100.0)
+            if k.any():
+                lo, hi = float(side[k].min()), float(side[k].max())
+                if lo < MOVER_CLEAR_FT + AI_MIN_HALF and hi > -MOVER_CLEAR_FT - AI_MIN_HALF:
+                    taken[j] = (lo, hi)
+        moved = []
+        while taken:
+            run = [min(taken)]                    # a run of nodes along the route takes one side
+            while self.nxt[run[-1]][0] in taken and self.nxt[run[-1]][0] not in run:
+                run.append(self.nxt[run[-1]][0])
+            while self.prv[run[0]] in taken and self.prv[run[0]] not in run:
+                run.insert(0, self.prv[run[0]])
+            strips = {sg: [(-ext_l[j], taken[j][0]) if sg < 0 else (taken[j][1], ext_r[j]) for j in run] for sg in (-1, 1)}
+            sg = max(strips, key=lambda k_: min(b - a for a, b in strips[k_]))
+            for j, (a, b) in zip(run, strips[sg]):
+                taken.pop(j)
+                if b - a < 2 * AI_MIN_HALF:
+                    continue                      # no room beside it here
+                c = (a + b) / 2
+                q = PA[j] + R[j] * c
+                y = F.near(q[0], q[2], PA[j][1], 40.0)
+                if y is None:
+                    continue
+                PA[j] = (q[0], y, q[2]); ext_r[j] -= c; ext_l[j] += c
+                self.beside[j] = (b - a) / 2
+                moved.append((j, round(c), round(b - a)))
+        if moved:
+            self.report.setdefault('nodes_beside_moving_object', {})[r['stem']] = moved
+            self.flags.append('lane: %d nodes moved beside the path of %s, which drives along the racing line for its whole loop (node, offset ft, '
+                              'free strip ft): %s [G]' % (len(moved), r['stem'], moved))
+
+    def cut_corners(self):
+        """-> the curve samples to add as nodes where a link of a lane that runs beside a moving object leaves the road, touches a wall or
+        crosses the path of the object."""
+        out = set()
+        low = cKDTree(np.vstack([l for _, l in self.on_line])[:, [0, 2]]) if self.beside else None
+        for j in range(self.K - 1):
+            n_ = self.nxt[j][0]
+            if n_ >= self.K or not (j in self.beside or n_ in self.beside):
+                continue
+            a, b = self.PA[j], self.PA[n_]
+            t = np.linspace(0, 1, max(3, int(np.linalg.norm(b - a) // 20)))[1:-1]
+            Q = a + (b - a) * t[:, None]
+            bad = [k for k, q in enumerate(Q) if self.F.near(q[0], q[2], q[1], 40.0) is None or self.wall_near(q + [0.0, 8.0, 0.0]) < 15.0
+                   or (j in self.beside and n_ in self.beside and low.query(q[[0, 2]])[0] < 15.0)]
+            i0, i1 = self.main_sel[j], self.main_sel[n_]
+            if bad and i1 - i0 > 3:
+                q = Q[bad[len(bad) // 2]]
+                out.add(i0 + 1 + int(np.argmin(np.linalg.norm((self.Cm[i0 + 1:i1] - q)[:, [0, 2]], axis=1))))
+        return out
 
     @staticmethod
     def air_clear(p, d, T, Tc, Tr, cap=FLIGHT_WIDTH_CAP_FT):
@@ -893,6 +1161,9 @@ class Conv:
     def walk(self, p, d, limit=1500.0, step=4.0):
         """distance from p along horizontal d over continuous floor (height within 15 ft of the
         previous step), stopping at a collision wall crossed at pod height."""
+        key = tuple(np.r_[p, d, limit, step].round(4))
+        if key in self.walked:
+            return self.walked[key]
         s, y = 0.0, p[1]
         while s < limit:
             q = p + d * (s + step)
@@ -907,6 +1178,7 @@ class Conv:
                 if len(ids) and seg_hits_tris(a, b, self.walls_n64[ids]).any():
                     break
             s += step; y = y2
+        self.walked[key] = s
         return s
 
     # ------------------------------------------------------------ zones
@@ -1210,8 +1482,26 @@ class Conv:
     # ------------------------------------------------------------ main
     def run(self):
         self.collision()
-        self.nodes()
-        self.lanes()
+        self.bends = set()                        # curve samples that a lane beside a moving object needs as nodes
+        self.rock_nodes = {}                      # and that a flown line needs to get round two rocks close together: {sample: shift}
+        self.on_line = self.rock_shift = None
+        self.rock_report = []
+        self.curve_of, self.walked = {}, {}       # what a repeated search need not work out again
+        flags, report = list(self.flags), dict(self.report)
+        for _ in range(8):
+            self.nodes()
+            self.lanes()
+            more, rocks = self.cut_corners() - self.bends, self.grazed_rocks()
+            if not more and not set(rocks) - set(self.rock_nodes):
+                break
+            self.bends |= more
+            self.rock_nodes.update(rocks)
+            self.flags[:], self.report = flags, dict(report)
+        self.test_drive()
+        if self.rock_report:
+            self.report['line_round_rocks'] = self.rock_report
+            self.flags.append('zero-g line: led round %d asteroids it ran into or grazed (rock, ft to it before, shift, ft clear after): %s [G]' % (
+                len(self.rock_report), [(r['rock'], r['to_rock_before_ft'], r['shift_ft'], r['clear_ft']) for r in self.rock_report]))
         self.zones()
         self.regions()
         self.walls()
@@ -1243,12 +1533,7 @@ class Conv:
         self.dtf = dtf
         lap = float(np.sum([np.linalg.norm(P[(j + 1) % K] - P[j]) for j in range(K)]))
         self.lap = lap
-        speed = np.zeros(N)
-        for j in range(N):
-            a = (P[j] - P[self.prv[j]])[[0, 2]]; b = (P[nxt[j][0]] - P[j])[[0, 2]]
-            ang = math.acos(max(-1, min(1, a @ b / max(np.linalg.norm(a) * np.linalg.norm(b), 1e-9))))
-            rad = 0.5 * (np.linalg.norm(a) + np.linalg.norm(b)) / max(ang, 1e-6)
-            speed[j] = 300.0 if rad < 300 else 400.0 if rad < 500 else 600.0
+        speed = np.array([min(self.speed_limit((P[j] - P[self.prv[j]])[[0, 2]], (P[nxt[j][0]] - P[j])[[0, 2]]), self.slow.get(j, 600.0)) for j in range(N)])
         self.flags.append('SpeedLimit: G (a2r rule: 600; 400 below 500 ft turn radius; 300 below 300 ft)')
         # widths
         ai_l = np.maximum(self.ext_l - AI_WALL_CLEAR_FT, AI_MIN_HALF); ai_r = np.maximum(self.ext_r - AI_WALL_CLEAR_FT, AI_MIN_HALF)
@@ -1282,6 +1567,12 @@ class Conv:
                 for arr in (map_l, map_r, ai_l, ai_r):
                     if arr[j] > 0.5 * d:
                         arr[j] = max(0.5 * d, 8.0); far_clip += 1
+        for j in self.gap_nodes:
+            ai_l[j] = max(min(self.ext_l[j] - AI_WALL_CLEAR_FT, AI_MIN_HALF), AI_GAP_HALF)
+            ai_r[j] = max(min(self.ext_r[j] - AI_WALL_CLEAR_FT, AI_MIN_HALF), AI_GAP_HALF)
+        for j, half in self.beside.items():
+            ai_l[j] = min(ai_l[j], max(half - AI_WALL_CLEAR_FT, AI_GAP_HALF)); ai_r[j] = min(ai_r[j], max(half - AI_WALL_CLEAR_FT, AI_GAP_HALF))
+        self.report['narrow_gaps'] = [dict(node=int(j), left_ft=round(float(self.ext_l[j]), 1), right_ft=round(float(self.ext_r[j]), 1)) for j in self.gap_nodes]
         if len(self.door_centres):
             # Keep the original two lines distinct. Do not give passing AI a lateral target
             # anywhere on the road through the panels: that surface includes their swept paths.
@@ -1329,6 +1620,8 @@ class Conv:
                           'gate and node 0), on the N64 tangent at point 0 (grid heading %.2f deg from it) [A heading, G distance]' % (
                               preds0, [round(d, 1) for d in d_pred], GRID_PRED_MIN_FT, self.report['grid_predecessor']['heading_vs_n64_tangent_deg']))
 
+        blocked = self.blocked
+
         def spline(kind):
             tw = AI_TRACKWIDTH if kind == 'a' else MAP_TRACKWIDTH
             lw = (ai_l if kind == 'a' else map_l) - tw / 2
@@ -1339,6 +1632,8 @@ class Conv:
                       ('SpeedLimit', '%f' % speed[j]), ('DistanceToFinish', '%f' % f32(dtf[j])), ('BranchID', str(int(self.kind[j])))]
                 if kind == 'm' and j in prog:
                     kv.append(('ProgressNode', '1'))
+                if kind == 'a' and j in blocked:
+                    kv.append(('NodeBlocked', '1'))
                 if self.has_zero_g:
                     kv.append(('LineHeight', '%f' % f32(line_h[j])))
                 kv.append(('NumNextNodes', str(len(nxt[j]))))
@@ -1350,6 +1645,73 @@ class Conv:
         self.put('tracks' + BS + 'm%s.spl' % self.code, spline('m'),
                  'A N64 racing-line graph; G widths from the collision cross-section, progress nodes')
         self.speed = speed
+
+    @staticmethod
+    def speed_limit(a, b):
+        """for a node between the ways a and b in plan"""
+        la, lb = math.hypot(*a), math.hypot(*b)
+        ang = math.acos(max(-1, min(1, (a[0] * b[0] + a[1] * b[1]) / max(la * lb, 1e-9))))
+        rad = 0.5 * (la + lb) / max(ang, 1e-6)
+        return 300.0 if rad < 300 else 400.0 if rad < 500 else 600.0
+
+    def test_drive(self):
+        """The N64's line passes posts, corners and islands closely, and Revenge's pilots cut and overshoot bends that the N64's take exactly:
+        test races showed whole fields stopping at the same post. n2r_pilot.py drives every road the way Revenge's pilots do and moves the nodes
+        that lead them into a wall [G]."""
+        import n2r_pilot
+        PA, R, ext_l, ext_r = self.PA, self.R, self.ext_l, self.ext_r
+        lanes = [np.maximum(e - AI_WALL_CLEAR_FT, AI_MIN_HALF) for e in (ext_l, ext_r)]
+        route = n2r_pilot.Route(PA, self.nxt, *lanes, self.speed_limit)
+        self.blocked = blocked = self.ai_blocked_nodes()
+        way = {j: next((n_ for n_ in ns if n_ not in blocked), ns[0]) for j, ns in enumerate(self.nxt) if len(ns) > 1}
+        flown = set(np.flatnonzero(self.node_flight).tolist())
+        fixed = {0, self.prv[0]} | flown | set(self.beside)
+        if len(self.door_centres):
+            fixed |= set(np.flatnonzero(cKDTree(self.door_centres).query(PA)[0] <= self.door_approach_ft + self.pod_test_drop).tolist())
+        road = n2r_pilot.Road(self.walls_n64, self.F.T, ['Slip' in t.split('+') for t in self.surf[self.drive_m]])
+        drive = n2r_pilot.TestDrive(route, road, fixed, flown)
+        roads = drive.improve_all(way, blocked)
+        for j in drive.moved:
+            PA[j] = route.P[j]
+        self.slow = dict(route.slow)
+        for j in {k for j in drive.moved for k in (j, self.prv[j], *self.nxt[j])} - fixed:
+            R[j] = right_of(PA[self.nxt[j][0]] - PA[self.prv[j]])
+            ext_r[j], ext_l[j] = self.walk(PA[j], R[j]), self.walk(PA[j], -R[j])
+        moved = {int(j): round(math.hypot(PA[j][0] - drive.start[j][0], PA[j][2] - drive.start[j][2])) for j in sorted(drive.moved)}
+        self.report['test_drive'] = dict(tight_places=roads, nodes_moved_ft=moved, speed_limits_mph={int(j): v for j, v in sorted(self.slow.items())})
+        self.flags.append('test drive (n2r_pilot.py): places where the pilots\' way came closer than %d ft to a wall: %d before, %d after; %d nodes '
+                          'moved (node: ft): %s, lower speed limits (node: mph): %s [G]' % (
+                              n2r_pilot.TIGHT_FT, sum(r[1] for r in roads), sum(r[2] for r in roads), len(moved), moved, self.slow))
+        self.lane_samples()
+
+    def wall_near(self, p):
+        """distance from p to the nearest wall, inf beyond WallIndex.REACH"""
+        if not hasattr(self, '_walls'):
+            self._walls = WallIndex(self.walls_n64)
+        return self._walls.dist(p)
+
+    def ai_blocked_nodes(self):
+        """nodes behind a fork that the N64 never lets its computer pods take (AI_FORK_LINK), or that Revenge's cannot reach (AI_FORK_KEEP)"""
+        spl = self.D['splines']; main = spl['graph']['main_path']; tr = self.D['track']
+        course = (int(tr['planet_index']), int(tr['planet_track_number']))
+        windows, keep = AI_FORK_LINK.get(course, ()), AI_FORK_KEEP.get(course, {})
+        link = [float(np.linalg.norm(np.diff(n2r_io.segment_curve(spl, a, b, 100), axis=0), axis=1).sum()) for a, b in zip(main, main[1:] + main[:1])]
+        at = np.r_[0.0, np.cumsum(link)] / sum(link)
+        out = {}
+        for i, p in enumerate(main):
+            for lo, hi, take in windows:
+                if len(spl['points'][p]['next']) == 2 and lo < at[i] < hi:
+                    out[int(self.nxt[self.node_of[p]][1 - take])] = (p, round(float(at[i]), 4), take)
+        if out:
+            self.report['ai_blocked_nodes'] = {str(j): v for j, v in out.items()}
+            self.flags.append('NodeBlocked in the AI route on nodes %s: at N64 points %s (lap fraction) the N64 sends its computer pods down '
+                              'link %s only [A]' % (sorted(out), ['%d (%.4f)' % v[:2] for v in out.values()], [v[2] for v in out.values()]))
+        kept = {int(self.nxt[self.node_of[p]][1 - take]): (p, None, take) for p, take in keep.items()}
+        if kept:
+            self.report['ai_kept_off_nodes'] = {str(j): v for j, v in kept.items()}
+            self.flags.append('NodeBlocked in the AI route on nodes %s: behind the forks at N64 points %s the pilots keep to one road (AI_FORK_KEEP) '
+                              '[G, from test races]' % (sorted(kept), [v[0] for v in kept.values()]))
+        return {**out, **kept}
 
     def dtf_s(self, i):
         j, n_ = self.Sn[i], self.Sk[i]
