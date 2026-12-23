@@ -13,7 +13,7 @@ struct SurfaceForceInputs50ST {
     float speedFactor=1.f;   // (0,1]: engine speed endpoints x this
     float speedBonus=0.f;    // [0,1000] ft/s: engine speed window shifted up
     float minimumDrive=0.f;  // 0 or 1: engine drive floor (N64 zero-throttle target)
-    bool untiltedAero=false; // zero-g flight: no world-up tilt branch in 16CD90
+    bool untiltedAero=false; // zero-g flight and recovery: no world-up tilt branch in 16CD90
     bool isOriginal()const noexcept {
         return lateralScale==1.f&&speedFactor==1.f&&speedBonus==0.f&&minimumDrive==0.f&&!untiltedAero;}
 };

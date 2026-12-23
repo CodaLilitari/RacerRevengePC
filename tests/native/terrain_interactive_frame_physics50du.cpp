@@ -403,7 +403,9 @@ bool Context::advancePhysics(std::size_t actualRacerSlot,Part part,float liveSub
   const float floor=zeroG?std::max(rr::game::zeroGravityMinimumSpeed50ST,surfaceForces.speedBonus):surfaceForces.speedBonus;
   const bool driving=s.bodies.main.vehicleState40==0u&&!(s.fields.impactFlagsCD8&1u);
   surfaceForces.minimumDrive=driving&&floor>0.f&&s.bodies.main.cachedSpeed34<floor?1.f:0.f;
-  surfaceForces.untiltedAero=rr::game::zeroGravityStepIs50ZG(rr::game::ZeroGravityMode50ZG::Flight);
+  // Recovery needs the N64's 3D traction as well as flight: gravity is off in both, so nothing else holds the pod's up
+  // axis. Pods that left Executioner's tube upside down kept their upward drift, rose to the ceiling and hit the next lintel.
+  surfaceForces.untiltedAero=zeroG;
  }
  runNative([&]{return surfaceForces.isOriginal()?
      produceVehicleForces49W(s,x.bindings,x.parameters,world,x.workspace,x.diagnostic):
