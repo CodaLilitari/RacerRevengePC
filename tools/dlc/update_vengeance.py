@@ -7,18 +7,9 @@ import re
 import sys
 from pathlib import Path
 
-def corrected_archive(original, textures):
-    """Apply the shaft and electrical-band corrections to a freshly converted Vengeance archive."""
-    import geo_pst
+def remove_boulder(members, member):
     import trk_binparam
-    import trk_res3
-    from PIL import Image
-    import numpy as np
 
-    members = dict(trk_res3.read_res3(original).items())
-    by_name = {name.lower(): name for name in members}
-    def member(name):
-        return by_name[name.replace('/', chr(92))]
     tob = member('tracks/nv.tob')
     rows = trk_binparam.decode(members[tob])
     def numbered(section, key, value):
@@ -47,13 +38,32 @@ def corrected_archive(original, textures):
     for name in list(members):
         if name.lower().startswith('anim' + chr(92) + asteroid + '.'):
             del members[name]
-    scb = member('tracks/nv.scb')
+
+
+def corrected_archive(original, textures, code='nv'):
+    """Apply the shaft and electrical-band corrections to a freshly converted Vengeance archive. The two other Oovo IV courses
+    take the draw distance and the electrical textures they have; the boulder is Vengeance's alone."""
+    import geo_pst
+    import trk_binparam
+    import trk_res3
+    from PIL import Image
+    import numpy as np
+
+    members = dict(trk_res3.read_res3(original).items())
+    by_name = {name.lower(): name for name in members}
+    def member(name):
+        return by_name[name.replace('/', chr(92))]
+    if code == 'nv':
+        remove_boulder(members, member)
+    scb = member('tracks/'+code+'.scb')
     sections = trk_binparam.decode(members[scb])
     dict(sections)['fog'].append(('drawdistancescale','2'))
     members[scb] = trk_binparam.encode(sections)
     # Both electrical textures have a type 0xB U-scroll from 0 to 1 in 1/3 s.
     # The source textures carry varying opacity, including a transparent border on the arcs.
-    for material, texture in [('nv_tex0340','tex0340_RGBA32_64x16.png'),('nv_tex1078_b','tex1078_RGBA32_32x32.png')]:
+    for material, texture in [(code+'_tex0340','tex0340_RGBA32_64x16.png'),(code+'_tex1078_b','tex1078_RGBA32_32x32.png')]:
+        if 'textures'+chr(92)+material+'.psm' not in by_name:
+            continue
         im = np.array(Image.open(textures / texture).convert('RGBA'))
         im[...,3] = np.rint(im[...,3].astype(float)*128/255).astype(np.uint8)
         members[member('textures/'+material+'.pst')] = geo_pst.encode_rgba(im)[0]

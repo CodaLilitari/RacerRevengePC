@@ -61,9 +61,25 @@ def _stock(code):
     return trk_res3.read_res3(open(REVENGE + code.upper() + '.RES', 'rb').read())
 
 
-def tun(phy_class):
+def _lap(spl):
+    """Length of the route a course .spl describes: node 0 along Next0 back to node 0."""
+    nodes = [dict(kv) for _, kv in trk_ini.parse(spl).sections()[1:]]
+    pos = [[float(x) for x in n['Position'].split(',')] for n in nodes]
+    total, j = 0.0, 0
+    for _ in nodes:
+        k = int(nodes[j]['Next0'])
+        total += sum((a - b) ** 2 for a, b in zip(pos[j], pos[k])) ** 0.5
+        j = k
+        if j == 0:
+            return total
+    raise ValueError('course route does not close')
+
+
+def tun(phy_class, lap_ft=None):
     """-> (bytes, provenance). The donor's values in the original layout; every key the donor has is written
-    (a key outside TUN_LAYOUT refuses: the layout would be incomplete)."""
+    (a key outside TUN_LAYOUT refuses: the layout would be incomplete). RacePace is a lap TIME: the game caps the AI
+    pods at track length / RacePace. A course shorter than the donor (lap_ft) takes the same share of its RacePace, so
+    the field keeps the donor's speed; a longer one keeps the donor's value."""
     donor = DONOR_BY_CLASS[phy_class]
     r = _stock(donor)
     name = [n for n in r.names() if n.lower().endswith('.tun')][0]
@@ -73,6 +89,10 @@ def tun(phy_class):
     extra = sorted(set(vals) - known)
     if extra:
         raise ValueError('donor %s has .tun keys outside the layout: %s' % (name, extra))
+    pace = ('aidriving', 'racepace')
+    donor_lap = _lap(r.get([n for n in r.names() if n.lower().endswith('a%s.spl' % donor.lower())][0]))
+    if lap_ft and lap_ft < donor_lap:
+        vals[pace] = '%.2f' % (float(vals[pace]) * lap_ft / donor_lap)
     out = ['; course tuning (original .tun layout), written by the converter for an add-on course',
            '; values: physics class %s donor %s (%s); no source-game data exists for these keys' % (phy_class, donor, name), '']
     n = 0

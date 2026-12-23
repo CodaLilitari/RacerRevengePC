@@ -1,0 +1,93 @@
+{
+  "manifest": {
+    "schema": "rrpc-dlc/1",
+    "id": "n64-gauntlet",
+    "name": "The Gauntlet (Oovo IV, Episode I Racer N64)",
+    "author": "RacerRevengePC converters",
+    "version": "1.0.3",
+    "description": "The Gauntlet on Oovo IV, from Star Wars Episode I Racer (N64) model 226, as an add-on course (code nn, physics class B). AI class C (it is in the Invitational circuit); rival stock:07, Gasgano (medium evidence: the source track favourite pilot). Race tuning from stock TB and pod effect particles from stock TA, read from your install. Stock loading screen, generated course-screen preview and course background; no announcer intro lines. Built from your own copy of the source games; do not share.",
+    "enabled": true,
+    "kind": "course",
+    "priority": 0,
+    "requires_port": "dlc-contract-2",
+    "personal": true,
+    "personal_note": "built from your own copy of the source games; do not share",
+    "strings": {
+      "english": {
+        "COURSE_NN": "THE GAUNTLET",
+        "PLANET_NN": "OOVO IV"
+      }
+    },
+    "items": [
+      {
+        "kind": "course",
+        "id": "nn",
+        "code": "nn",
+        "archive": "TRACKS/NN.RES",
+        "name_key": "COURSE_NN",
+        "planet_name_key": "PLANET_NN",
+        "phy_class": "B",
+        "ai_class": "C",
+        "rival": "stock:07",
+        "loading_screen": {
+          "stock": "tb"
+        },
+        "course_screen": {
+          "stock_template": "tb",
+          "preview": "UI/TEXTURES/HOLO_NN.PST"
+        },
+        "course_background": {
+          "file": "UI/TEXTURES/BKG_NN.PST"
+        },
+        "inherit": {
+          "tuning": "tb",
+          "particles": "ta"
+        },
+        "modes": [
+          "single",
+          "time_trial",
+          "vs"
+        ],
+        "records_key": "nn",
+        "enhancements": [
+          "surface_rules",
+          "zero_g",
+          "n64_floor_table"
+        ]
+      }
+    ],
+    "files": [
+      {
+        "path": "TRACKS/NN.RES",
+        "bytes": 1754241,
+        "sha256": "81d7268b6b15c95b816139b7f1b2d14112ef84e143eb9b9f78589acba2139eb7",
+        "role": "course archive (members named tracks\\nn.* / ann.spl / mnn.spl / nnNN.vub)"
+      },
+      {
+        "path": "UI/TEXTURES/HOLO_NN.PST",
+        "bytes": 66588,
+        "sha256": "0f9cc7f2258eeec30073866b9aee134ea0b54e2e6fd2915cce6580ff4f3777a4",
+        "role": "course-screen hologram preview 256x256 (stock template tb)"
+      },
+      {
+        "path": "UI/TEXTURES/BKG_NN.PST",
+        "bytes": 287772,
+        "sha256": "d03ab816d4b40506c01e16fe360e23cef9991a2e9beaafb4067e5a94753ca937",
+        "role": "Single Event course background 640x448 (layout of UICOURSE <planet>_bkg.pst)"
+      }
+    ]
+  },
+  "view": {
+    "eye": [
+      28664.0,
+      8857.0,
+      32217.0
+    ],
+    "target": [
+      25726.0,
+      7477.0,
+      34721.0
+    ]
+  },
+  "preview": 0.9
+}

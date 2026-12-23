@@ -1,4 +1,5 @@
 """Run the bundled importers against the verified installation inputs."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,22 @@ models = [143,130,145,136,135,139,228,227]
 def run(script, *args):
     subprocess.run([sys.executable,'-B',str(root/'tool.py'),script,*map(str,args)],cwd=root,check=True,creationflags=subprocess.CREATE_NO_WINDOW)
 
+# Every other course of Episode I Racer.
+models += [142,133,115,134,131,144,148,299,140,132,137,141,1,128,138,226,129]
+def run_all(message, work, items):
+    """Work on every item, up to four at a time (each needs about 1 GB of memory), and report each one that is done."""
+    with ThreadPoolExecutor(min(4,os.cpu_count() or 1)) as pool:
+        jobs = [pool.submit(work,item) for item in items]
+        try:
+            for done,job in enumerate(as_completed(jobs),1):
+                job.result()
+                print(message % (done,len(jobs)),flush=True)
+        except BaseException:
+            pool.shutdown(wait=False,cancel_futures=True)
+            raise
+
 def import_games():
+    os.environ['OPENBLAS_NUM_THREADS'] = '1'  # the converters share the processor among themselves
     arcade = os.environ.get('RR_IMPORT_ARCADE')
     rom = os.environ.get('RR_IMPORT_N64')
     for dll in ('avcodec-61.dll','avutil-59.dll','libwinpthread-1.dll','msvcp140.dll','msvcp140_2.dll'):
@@ -35,10 +51,10 @@ def import_games():
         for name,(offset,size) in json.loads((root/'blocks.json').read_text()).items():
             (n64/'blocks'/name).write_bytes(data[offset:offset+size])
         run('racer-n64/tools/n64r/export_track.py', *models, '--no-preview')
-        for model in models:
-            print('Importing N64 course %d of %d' % (models.index(model)+1,len(models)),flush=True)
+        def convert(model):
             uv=[] if model==227 else ['--no-uv-scroll']
             run('racer-n64/tools/n2r/n2r_convert.py',model,*uv,'--phy-class','B','--scale','2.2','--out',root/'converted')
+        run_all('Importing N64 courses: %d of %d done',convert,models)
         groups.append('n64')
     if arcade:
         print('Importing Racer Arcade',flush=True)
@@ -61,10 +77,8 @@ def import_games():
         run('racer-arcade/tools/a2r/pod_convert.py')
         run('racer-arcade/tools/a2r/ui_convert.py')
         groups.append('arcade')
-    for group in groups:
-        for recipe in sorted((root/'recipes').glob(group+'-*.json')):
-            print('Packaging '+recipe.stem,flush=True)
-            run('assemble.py',recipe.stem)
+    recipes = [recipe.stem for group in groups for recipe in sorted((root/'recipes').glob(group+'-*.json'))]
+    run_all('Packaging: %d of %d done',lambda recipe: run('assemble.py',recipe),recipes)
 
 if __name__ == '__main__':
     import_games()

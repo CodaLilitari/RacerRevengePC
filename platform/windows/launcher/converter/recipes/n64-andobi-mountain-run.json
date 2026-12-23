@@ -1,0 +1,91 @@
+{
+  "manifest": {
+    "schema": "rrpc-dlc/1",
+    "id": "n64-andobi-mountain-run",
+    "name": "Andobi Mountain Run (Ando Prime, Episode I Racer N64)",
+    "author": "RacerRevengePC converters",
+    "version": "1.0.3",
+    "description": "Andobi Mountain Run on Ando Prime, from Star Wars Episode I Racer (N64) model 132, as an add-on course (code na, physics class B). AI class C (it is in the Galactic circuit); rival stock:09, Mawhonic (medium evidence: the source track favourite pilot). Race tuning from stock TB and pod effect particles from stock TA, read from your install. Stock loading screen, generated course-screen preview and course background; no announcer intro lines. Built from your own copy of the source games; do not share.",
+    "enabled": true,
+    "kind": "course",
+    "priority": 0,
+    "requires_port": "dlc-contract-2",
+    "personal": true,
+    "personal_note": "built from your own copy of the source games; do not share",
+    "strings": {
+      "english": {
+        "COURSE_NA": "ANDOBI MOUNTAIN RUN",
+        "PLANET_NA": "ANDO PRIME"
+      }
+    },
+    "items": [
+      {
+        "kind": "course",
+        "id": "na",
+        "code": "na",
+        "archive": "TRACKS/NA.RES",
+        "name_key": "COURSE_NA",
+        "planet_name_key": "PLANET_NA",
+        "phy_class": "B",
+        "ai_class": "C",
+        "rival": "stock:09",
+        "loading_screen": {
+          "stock": "tb"
+        },
+        "course_screen": {
+          "stock_template": "tb",
+          "preview": "UI/TEXTURES/HOLO_NA.PST"
+        },
+        "course_background": {
+          "file": "UI/TEXTURES/BKG_NA.PST"
+        },
+        "inherit": {
+          "tuning": "tb",
+          "particles": "ta"
+        },
+        "modes": [
+          "single",
+          "time_trial",
+          "vs"
+        ],
+        "records_key": "na",
+        "enhancements": [
+          "surface_rules"
+        ]
+      }
+    ],
+    "files": [
+      {
+        "path": "TRACKS/NA.RES",
+        "bytes": 1697800,
+        "sha256": "0b5d6faedc0c5a9c3b6562a461836aacb9f07dbf55f625219cd8ebe59a5c4510",
+        "role": "course archive (members named tracks\\na.* / ana.spl / mna.spl / naNN.vub)"
+      },
+      {
+        "path": "UI/TEXTURES/HOLO_NA.PST",
+        "bytes": 66588,
+        "sha256": "e90183d43ee07584c6aa04c6cf2c41c855f8a7fb80302daa738e4d42446db200",
+        "role": "course-screen hologram preview 256x256 (stock template tb)"
+      },
+      {
+        "path": "UI/TEXTURES/BKG_NA.PST",
+        "bytes": 287772,
+        "sha256": "80618b46019fc28bb01e2dc23797be073178bf10af9cc42b27c3824b30d01109",
+        "role": "Single Event course background 640x448 (layout of UICOURSE <planet>_bkg.pst)"
+      }
+    ]
+  },
+  "view": {
+    "eye": [
+      19137.0,
+      8115.0,
+      51625.0
+    ],
+    "target": [
+      16440.0,
+      7893.0,
+      47724.0
+    ]
+  },
+  "preview": 0.6
+}

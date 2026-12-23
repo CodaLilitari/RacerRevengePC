@@ -1,0 +1,91 @@
+{
+  "manifest": {
+    "schema": "rrpc-dlc/1",
+    "id": "n64-dethros-revenge",
+    "name": "Dethro's Revenge (Ord Ibanna, Episode I Racer N64)",
+    "author": "RacerRevengePC converters",
+    "version": "1.0.3",
+    "description": "Dethro's Revenge on Ord Ibanna, from Star Wars Episode I Racer (N64) model 137, as an add-on course (code ne, physics class B). AI class C (it is in the Galactic circuit); rival stock:11, Ody Mandrell (medium evidence: the source track favourite pilot). Race tuning from stock TB and pod effect particles from stock TA, read from your install. Stock loading screen, generated course-screen preview and course background; no announcer intro lines. Built from your own copy of the source games; do not share.",
+    "enabled": true,
+    "kind": "course",
+    "priority": 0,
+    "requires_port": "dlc-contract-2",
+    "personal": true,
+    "personal_note": "built from your own copy of the source games; do not share",
+    "strings": {
+      "english": {
+        "COURSE_NE": "DETHRO'S REVENGE",
+        "PLANET_NE": "ORD IBANNA"
+      }
+    },
+    "items": [
+      {
+        "kind": "course",
+        "id": "ne",
+        "code": "ne",
+        "archive": "TRACKS/NE.RES",
+        "name_key": "COURSE_NE",
+        "planet_name_key": "PLANET_NE",
+        "phy_class": "B",
+        "ai_class": "C",
+        "rival": "stock:11",
+        "loading_screen": {
+          "stock": "tb"
+        },
+        "course_screen": {
+          "stock_template": "tb",
+          "preview": "UI/TEXTURES/HOLO_NE.PST"
+        },
+        "course_background": {
+          "file": "UI/TEXTURES/BKG_NE.PST"
+        },
+        "inherit": {
+          "tuning": "tb",
+          "particles": "ta"
+        },
+        "modes": [
+          "single",
+          "time_trial",
+          "vs"
+        ],
+        "records_key": "ne",
+        "enhancements": [
+          "surface_rules"
+        ]
+      }
+    ],
+    "files": [
+      {
+        "path": "TRACKS/NE.RES",
+        "bytes": 1147703,
+        "sha256": "a11ae9b5560ab2228970e79bda301e142e5644193f6295e14d31cce49a8fc6f5",
+        "role": "course archive (members named tracks\\ne.* / ane.spl / mne.spl / neNN.vub)"
+      },
+      {
+        "path": "UI/TEXTURES/HOLO_NE.PST",
+        "bytes": 66588,
+        "sha256": "ebd417d3ea41576eaf4816b9453cc0d5467c3cd40a496cd5c7e026531efcaf8c",
+        "role": "course-screen hologram preview 256x256 (stock template tb)"
+      },
+      {
+        "path": "UI/TEXTURES/BKG_NE.PST",
+        "bytes": 287772,
+        "sha256": "99c37ab2e20630a15d7a55991cc67898ec313339e27e04fc11e3e0241ba5eac1",
+        "role": "Single Event course background 640x448 (layout of UICOURSE <planet>_bkg.pst)"
+      }
+    ]
+  },
+  "view": {
+    "eye": [
+      19829.0,
+      4096.0,
+      31750.0
+    ],
+    "target": [
+      17337.0,
+      3413.0,
+      31914.0
+    ]
+  },
+  "preview": 0.1
+}

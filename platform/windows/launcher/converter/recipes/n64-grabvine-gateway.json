@@ -1,0 +1,91 @@
+{
+  "manifest": {
+    "schema": "rrpc-dlc/1",
+    "id": "n64-grabvine-gateway",
+    "name": "Grabvine Gateway (Baroonda, Episode I Racer N64)",
+    "author": "RacerRevengePC converters",
+    "version": "1.0.3",
+    "description": "Grabvine Gateway on Baroonda, from Star Wars Episode I Racer (N64) model 140, as an add-on course (code ng, physics class B). AI class C (it is in the Galactic circuit); rival stock:19, Anakin Skywalker (medium evidence: the source track favourite pilot). Race tuning from stock TB and pod effect particles from stock TA, read from your install. Stock loading screen, generated course-screen preview and course background; no announcer intro lines. Built from your own copy of the source games; do not share.",
+    "enabled": true,
+    "kind": "course",
+    "priority": 0,
+    "requires_port": "dlc-contract-2",
+    "personal": true,
+    "personal_note": "built from your own copy of the source games; do not share",
+    "strings": {
+      "english": {
+        "COURSE_NG": "GRABVINE GATEWAY",
+        "PLANET_NG": "BAROONDA"
+      }
+    },
+    "items": [
+      {
+        "kind": "course",
+        "id": "ng",
+        "code": "ng",
+        "archive": "TRACKS/NG.RES",
+        "name_key": "COURSE_NG",
+        "planet_name_key": "PLANET_NG",
+        "phy_class": "B",
+        "ai_class": "C",
+        "rival": "stock:19",
+        "loading_screen": {
+          "stock": "tb"
+        },
+        "course_screen": {
+          "stock_template": "tb",
+          "preview": "UI/TEXTURES/HOLO_NG.PST"
+        },
+        "course_background": {
+          "file": "UI/TEXTURES/BKG_NG.PST"
+        },
+        "inherit": {
+          "tuning": "tb",
+          "particles": "ta"
+        },
+        "modes": [
+          "single",
+          "time_trial",
+          "vs"
+        ],
+        "records_key": "ng",
+        "enhancements": [
+          "surface_rules"
+        ]
+      }
+    ],
+    "files": [
+      {
+        "path": "TRACKS/NG.RES",
+        "bytes": 1369154,
+        "sha256": "aca45ed09b1da98e5582140462e4a46ed9e933d4cdcc5d37bcd9da84c036031f",
+        "role": "course archive (members named tracks\\ng.* / ang.spl / mng.spl / ngNN.vub)"
+      },
+      {
+        "path": "UI/TEXTURES/HOLO_NG.PST",
+        "bytes": 66588,
+        "sha256": "18b205aa3b6b0ad0a401d435846d488e9551469f15865c5af932bf22686afc30",
+        "role": "course-screen hologram preview 256x256 (stock template tb)"
+      },
+      {
+        "path": "UI/TEXTURES/BKG_NG.PST",
+        "bytes": 287772,
+        "sha256": "b9070ffb0cbcba8544035c50637aebe6bf03765f8a2ec32e76df77161d22e4c5",
+        "role": "Single Event course background 640x448 (layout of UICOURSE <planet>_bkg.pst)"
+      }
+    ]
+  },
+  "view": {
+    "eye": [
+      9695.0,
+      4363.0,
+      18239.0
+    ],
+    "target": [
+      8781.0,
+      3662.0,
+      15745.0
+    ]
+  },
+  "preview": 0.8
+}

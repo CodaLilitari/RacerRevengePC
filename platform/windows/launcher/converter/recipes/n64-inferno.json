@@ -1,0 +1,91 @@
+{
+  "manifest": {
+    "schema": "rrpc-dlc/1",
+    "id": "n64-inferno",
+    "name": "Inferno (Baroonda, Episode I Racer N64)",
+    "author": "RacerRevengePC converters",
+    "version": "1.0.3",
+    "description": "Inferno on Baroonda, from Star Wars Episode I Racer (N64) model 129, as an add-on course (code ni, physics class B). AI class C (it is in the Invitational circuit); rival stock:02, Ben Quadinaros (medium evidence: the source track favourite pilot). Race tuning from stock TB and pod effect particles from stock TA, read from your install. Stock loading screen, generated course-screen preview and course background; no announcer intro lines. Built from your own copy of the source games; do not share.",
+    "enabled": true,
+    "kind": "course",
+    "priority": 0,
+    "requires_port": "dlc-contract-2",
+    "personal": true,
+    "personal_note": "built from your own copy of the source games; do not share",
+    "strings": {
+      "english": {
+        "COURSE_NI": "INFERNO",
+        "PLANET_NI": "BAROONDA"
+      }
+    },
+    "items": [
+      {
+        "kind": "course",
+        "id": "ni",
+        "code": "ni",
+        "archive": "TRACKS/NI.RES",
+        "name_key": "COURSE_NI",
+        "planet_name_key": "PLANET_NI",
+        "phy_class": "B",
+        "ai_class": "C",
+        "rival": "stock:02",
+        "loading_screen": {
+          "stock": "tb"
+        },
+        "course_screen": {
+          "stock_template": "tb",
+          "preview": "UI/TEXTURES/HOLO_NI.PST"
+        },
+        "course_background": {
+          "file": "UI/TEXTURES/BKG_NI.PST"
+        },
+        "inherit": {
+          "tuning": "tb",
+          "particles": "ta"
+        },
+        "modes": [
+          "single",
+          "time_trial",
+          "vs"
+        ],
+        "records_key": "ni",
+        "enhancements": [
+          "surface_rules"
+        ]
+      }
+    ],
+    "files": [
+      {
+        "path": "TRACKS/NI.RES",
+        "bytes": 1041817,
+        "sha256": "b23464bb5ef043b66ec2ab8b8b91a425d84ea0d6a2461d7481524f40adf582b6",
+        "role": "course archive (members named tracks\\ni.* / ani.spl / mni.spl / niNN.vub)"
+      },
+      {
+        "path": "UI/TEXTURES/HOLO_NI.PST",
+        "bytes": 66588,
+        "sha256": "bf5820979cdc1112ac180b9179b555321479a1db8856e5120800bf9228b069af",
+        "role": "course-screen hologram preview 256x256 (stock template tb)"
+      },
+      {
+        "path": "UI/TEXTURES/BKG_NI.PST",
+        "bytes": 287772,
+        "sha256": "0e46125d4bb642849466b603ff5e4210656ddd0cada67f7a3adeeac5f5818502",
+        "role": "Single Event course background 640x448 (layout of UICOURSE <planet>_bkg.pst)"
+      }
+    ]
+  },
+  "view": {
+    "eye": [
+      11872.0,
+      1641.0,
+      4986.0
+    ],
+    "target": [
+      12493.0,
+      995.0,
+      7996.0
+    ]
+  },
+  "preview": 0.8
+}

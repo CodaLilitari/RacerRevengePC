@@ -2324,7 +2324,7 @@ class Conv:
         rdn = trk_res3.read_res3(open(REVENGE + donor + '.RES', 'rb').read())
         tun = [n_ for n_ in rdn.names() if n_.lower().endswith('.tun')][0]
         if self.code not in REVENGE_CODES:     # add-on course: own .tun in the original layout (a2r trk_addon.py)
-            self.put('tracks' + BS + '%s.tun' % self.code, *trk_addon.tun(self.cls))
+            self.put('tracks' + BS + '%s.tun' % self.code, *trk_addon.tun(self.cls, self.lap))
         else:
             self.put('tracks' + BS + '%s.tun' % self.code, rdn.get(tun), 'D byte copy of %s (physics class %s donor)' % (tun, self.cls))
         for nm in ('particle' + BS + 'demoprt.prt', 'particle' + BS + 'demoprt.pst', 'particle' + BS + 'demoprt.psm'):

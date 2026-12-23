@@ -1,0 +1,91 @@
+{
+  "manifest": {
+    "schema": "rrpc-dlc/1",
+    "id": "n64-ando-prime-centrum",
+    "name": "Ando Prime Centrum (Ando Prime, Episode I Racer N64)",
+    "author": "RacerRevengePC converters",
+    "version": "1.0.3",
+    "description": "Ando Prime Centrum on Ando Prime, from Star Wars Episode I Racer (N64) model 128, as an add-on course (code np, physics class B). AI class C (it is in the Invitational circuit); no rival (its source favourite has no Revenge pod). Race tuning from stock TB and pod effect particles from stock TA, read from your install. Stock loading screen, generated course-screen preview and course background; no announcer intro lines. Built from your own copy of the source games; do not share.",
+    "enabled": true,
+    "kind": "course",
+    "priority": 0,
+    "requires_port": "dlc-contract-2",
+    "personal": true,
+    "personal_note": "built from your own copy of the source games; do not share",
+    "strings": {
+      "english": {
+        "COURSE_NP": "ANDO PRIME CENTRUM",
+        "PLANET_NP": "ANDO PRIME"
+      }
+    },
+    "items": [
+      {
+        "kind": "course",
+        "id": "np",
+        "code": "np",
+        "archive": "TRACKS/NP.RES",
+        "name_key": "COURSE_NP",
+        "planet_name_key": "PLANET_NP",
+        "phy_class": "B",
+        "ai_class": "C",
+        "rival": "none",
+        "loading_screen": {
+          "stock": "tb"
+        },
+        "course_screen": {
+          "stock_template": "tb",
+          "preview": "UI/TEXTURES/HOLO_NP.PST"
+        },
+        "course_background": {
+          "file": "UI/TEXTURES/BKG_NP.PST"
+        },
+        "inherit": {
+          "tuning": "tb",
+          "particles": "ta"
+        },
+        "modes": [
+          "single",
+          "time_trial",
+          "vs"
+        ],
+        "records_key": "np",
+        "enhancements": [
+          "surface_rules"
+        ]
+      }
+    ],
+    "files": [
+      {
+        "path": "TRACKS/NP.RES",
+        "bytes": 1452544,
+        "sha256": "0f9fd76ad46609200b017fa84d3528bfce83853fe457467ec5d33148dfcaa6fb",
+        "role": "course archive (members named tracks\\np.* / anp.spl / mnp.spl / npNN.vub)"
+      },
+      {
+        "path": "UI/TEXTURES/HOLO_NP.PST",
+        "bytes": 66588,
+        "sha256": "1d6d995620908066980f088dd12881d38ea6194de924b0b55bb30ac08936d3c6",
+        "role": "course-screen hologram preview 256x256 (stock template tb)"
+      },
+      {
+        "path": "UI/TEXTURES/BKG_NP.PST",
+        "bytes": 287772,
+        "sha256": "91280fb478915f6bdfc0497905b71ed580d946072107dd81479cacef9a00e698",
+        "role": "Single Event course background 640x448 (layout of UICOURSE <planet>_bkg.pst)"
+      }
+    ]
+  },
+  "view": {
+    "eye": [
+      13217.0,
+      3550.0,
+      36349.0
+    ],
+    "target": [
+      17111.0,
+      2750.0,
+      37187.0
+    ]
+  },
+  "preview": 0.7
+}

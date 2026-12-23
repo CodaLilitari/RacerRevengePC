@@ -1,0 +1,91 @@
+{
+  "manifest": {
+    "schema": "rrpc-dlc/1",
+    "id": "n64-sebulbas-legacy",
+    "name": "Sebulba's Legacy (Malastare, Episode I Racer N64)",
+    "author": "RacerRevengePC converters",
+    "version": "1.0.3",
+    "description": "Sebulba's Legacy on Malastare, from Star Wars Episode I Racer (N64) model 299, as an add-on course (code nl, physics class B). AI class C (it is in the Galactic circuit); rival stock:18, Sebulba (medium evidence: the source track favourite pilot). Race tuning from stock TB and pod effect particles from stock TA, read from your install. Stock loading screen, generated course-screen preview and course background; no announcer intro lines. Built from your own copy of the source games; do not share.",
+    "enabled": true,
+    "kind": "course",
+    "priority": 0,
+    "requires_port": "dlc-contract-2",
+    "personal": true,
+    "personal_note": "built from your own copy of the source games; do not share",
+    "strings": {
+      "english": {
+        "COURSE_NL": "SEBULBA'S LEGACY",
+        "PLANET_NL": "MALASTARE"
+      }
+    },
+    "items": [
+      {
+        "kind": "course",
+        "id": "nl",
+        "code": "nl",
+        "archive": "TRACKS/NL.RES",
+        "name_key": "COURSE_NL",
+        "planet_name_key": "PLANET_NL",
+        "phy_class": "B",
+        "ai_class": "C",
+        "rival": "stock:18",
+        "loading_screen": {
+          "stock": "tb"
+        },
+        "course_screen": {
+          "stock_template": "tb",
+          "preview": "UI/TEXTURES/HOLO_NL.PST"
+        },
+        "course_background": {
+          "file": "UI/TEXTURES/BKG_NL.PST"
+        },
+        "inherit": {
+          "tuning": "tb",
+          "particles": "ta"
+        },
+        "modes": [
+          "single",
+          "time_trial",
+          "vs"
+        ],
+        "records_key": "nl",
+        "enhancements": [
+          "surface_rules"
+        ]
+      }
+    ],
+    "files": [
+      {
+        "path": "TRACKS/NL.RES",
+        "bytes": 571468,
+        "sha256": "26cd3f96b4d1b43f1f66ade26a4b916441f9f3ea67bdbdb78bb75eaa62ea88e6",
+        "role": "course archive (members named tracks\\nl.* / anl.spl / mnl.spl / nlNN.vub)"
+      },
+      {
+        "path": "UI/TEXTURES/HOLO_NL.PST",
+        "bytes": 66588,
+        "sha256": "d983287eeac7a519cc78fe4c7529a3fa09ec4ef9f2876c79147fae9dbb98e4e8",
+        "role": "course-screen hologram preview 256x256 (stock template tb)"
+      },
+      {
+        "path": "UI/TEXTURES/BKG_NL.PST",
+        "bytes": 287772,
+        "sha256": "293fce1acd935577f1133763bdbc84b7c38a0800ae5ec4784c2f09fddf329822",
+        "role": "Single Event course background 640x448 (layout of UICOURSE <planet>_bkg.pst)"
+      }
+    ]
+  },
+  "view": {
+    "eye": [
+      6493.0,
+      3189.0,
+      15603.0
+    ],
+    "target": [
+      8167.0,
+      2389.0,
+      18100.0
+    ]
+  },
+  "preview": 0.0
+}

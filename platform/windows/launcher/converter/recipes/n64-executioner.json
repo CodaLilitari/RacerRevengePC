@@ -1,0 +1,93 @@
+{
+  "manifest": {
+    "schema": "rrpc-dlc/1",
+    "id": "n64-executioner",
+    "name": "Executioner (Oovo IV, Episode I Racer N64)",
+    "author": "RacerRevengePC converters",
+    "version": "1.0.3",
+    "description": "Executioner on Oovo IV, from Star Wars Episode I Racer (N64) model 148, as an add-on course (code nx, physics class B). AI class C (it is in the Galactic circuit); no rival (its source favourite has no Revenge pod). Race tuning from stock TB and pod effect particles from stock TA, read from your install. Stock loading screen, generated course-screen preview and course background; no announcer intro lines. Built from your own copy of the source games; do not share.",
+    "enabled": true,
+    "kind": "course",
+    "priority": 0,
+    "requires_port": "dlc-contract-2",
+    "personal": true,
+    "personal_note": "built from your own copy of the source games; do not share",
+    "strings": {
+      "english": {
+        "COURSE_NX": "EXECUTIONER",
+        "PLANET_NX": "OOVO IV"
+      }
+    },
+    "items": [
+      {
+        "kind": "course",
+        "id": "nx",
+        "code": "nx",
+        "archive": "TRACKS/NX.RES",
+        "name_key": "COURSE_NX",
+        "planet_name_key": "PLANET_NX",
+        "phy_class": "B",
+        "ai_class": "C",
+        "rival": "none",
+        "loading_screen": {
+          "stock": "tb"
+        },
+        "course_screen": {
+          "stock_template": "tb",
+          "preview": "UI/TEXTURES/HOLO_NX.PST"
+        },
+        "course_background": {
+          "file": "UI/TEXTURES/BKG_NX.PST"
+        },
+        "inherit": {
+          "tuning": "tb",
+          "particles": "ta"
+        },
+        "modes": [
+          "single",
+          "time_trial",
+          "vs"
+        ],
+        "records_key": "nx",
+        "enhancements": [
+          "surface_rules",
+          "zero_g",
+          "n64_floor_table"
+        ]
+      }
+    ],
+    "files": [
+      {
+        "path": "TRACKS/NX.RES",
+        "bytes": 1747132,
+        "sha256": "f4280ac84231caa14f4aae76e598dfaefb9182de6eda4dc957391bad5b6816e2",
+        "role": "course archive (members named tracks\\nx.* / anx.spl / mnx.spl / nxNN.vub)"
+      },
+      {
+        "path": "UI/TEXTURES/HOLO_NX.PST",
+        "bytes": 66588,
+        "sha256": "98546ebb8de334d07e54413cd60f0428cdc777b96121c500b694660b961de15a",
+        "role": "course-screen hologram preview 256x256 (stock template tb)"
+      },
+      {
+        "path": "UI/TEXTURES/BKG_NX.PST",
+        "bytes": 287772,
+        "sha256": "a72f39a7f1b061dcb76c4242ab0cb3c328fe77c09c296a595a89227060ae476f",
+        "role": "Single Event course background 640x448 (layout of UICOURSE <planet>_bkg.pst)"
+      }
+    ]
+  },
+  "view": {
+    "eye": [
+      21189.0,
+      8591.0,
+      5381.0
+    ],
+    "target": [
+      17337.0,
+      7907.0,
+      5814.0
+    ]
+  },
+  "preview": 0.4
+}
