@@ -657,6 +657,7 @@ class Conv:
             K = len(hover)
             nxt = [[(j + 1) % K] for j in range(K)]
             branches = []
+            self.branch_sel = []                                          # N64 floor table (n2r_floor.py)
             todo = list(bpoly)
             guard = 0
             while todo and guard < 100:
@@ -684,6 +685,7 @@ class Conv:
                 nxt.append(['to', p[-1]])
                 nxt[node_of[p[0]]].append(first)
                 branches.append(dict(id=bid, from_point=p[0], to_point=p[-1], first=first, last=last))
+                self.branch_sel.append(dict(points=p, at=at_b, sel=sb, first=first))
             if len(hover) <= MAX_NODES:
                 break
             if maxsp < 800.0 * S_n:
@@ -1866,10 +1868,11 @@ class Conv:
         toy.append(('PodRacer', [('TrackAllowFloor', '1')]))
         toy += self.terrain_zones()
         if self.hz:
+            import n2r_hazards
             hs = self.hz.sections()
             toy += hs
             self.report['n64_hazards_triggers'] = dict(rows=len(self.hz.triggers), cap_n64_rows=32,
-                                                      types={str(k): sum(1 for t in self.hz.triggers if t['type'] == k) for k in (101, 102, 104, 306, 307, 312, 314)})
+                                                      types={str(k): sum(1 for t in self.hz.triggers if t['type'] == k) for k in sorted(n2r_hazards.ROW_TYPES)})
         b = trk_ini.write_canonical(toy)
         self.put('tracks' + BS + '%s.toy' % self.code, b, 'text source of the .tob')
         self.put('tracks' + BS + '%s.tob' % self.code, trk_binparam.compile_ini(trk_ini.parse(b).sections()),

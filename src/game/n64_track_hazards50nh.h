@@ -111,6 +111,7 @@ struct N64HazardAction50NH {
         std::int32_t animationNumber=-1;
         std::string animationNameRef,effectNameRef;
         float feetPerUnit=0.f;
+        bool secondLapDraw=true;         // N64 306: half the races wait for lap 3; 213 (a shortcut opens) always takes lap 2
     } quake;
 };
 struct N64HazardRow50NH {
@@ -294,6 +295,7 @@ inline bool readN64HazardRow50NH(const assets::ParameterDocument48F& p, const as
                 d::target(*a,q.animationNumber,q.animationNameRef);
                 if(const auto* name=d::field(*a,"effectnameref"))q.effectNameRef=d::name(*name,0x27);
                 q.feetPerUnit=d::numberOr(*a,"feetperunit",0.f);
+                if(const auto* v=d::field(*a,"secondlapdraw"))q.secondLapDraw=d::boolean(*v);
                 d::need((q.animationNumber>=1||!q.animationNameRef.empty())&&!q.effectNameRef.empty()&&q.feetPerUnit>0.f,
                         "Earthquake needs structure, splash and scale");
             } else if (*type == "AnimationPlay") {
@@ -502,7 +504,7 @@ private:
             const auto& row=rows_[i];
             auto& state=state_[i];
             state={row.startEnabled,false,row.lapMask};
-            if(row.actions[0].kind!=N64HazardKind50NH::earthquake)continue;
+            if(row.actions[0].kind!=N64HazardKind50NH::earthquake||!row.actions[0].quake.secondLapDraw)continue;
             // 80082BE0 seeds from the timer and returns abs(signed LCG word), with INT_MIN -> zero.
             static std::uint32_t quakeRandom=[](){
                 if(const char* value=std::getenv("RR_TEST_N64_QUAKE_SEED")){

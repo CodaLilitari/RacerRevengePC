@@ -20,20 +20,21 @@ import math
 
 import numpy as np
 
-TRIGGER_PLAYS_ANIMATION_TO_END = (101, 307)
-# 307 (Aquilaris door, set-up 0x8007D7EC -> 0x8007B544(node, 0x10, 0, 1.0)): every axis-angle / translation animation in the
-# affected node's SUBTREE loses LOOP and plays once at speed +1 from time 0 (time <= 0 -> +speed) at track load, so it
-# stands at its LAST key long before the race starts (the 3.27-s door is done during the intro); the handler 0x8007D1F8
-# reverses it (0x8007B544 again: time > 0 -> -1.0) on an activation more than 3.0 s after the previous one. Written at the
-# last key = the state every pod meets until the first pod reaches the trigger [A state, flag: the toggle is not reproduced].
-TRIGGER_POSES_SUBTREE = (307,)
+TRIGGER_PLAYS_ANIMATION_TO_END = (101,)
+# 307 (Aquilaris doors, set-up 0x8007D7EC -> 0x8007B544(node, 0x10, 0, 1.0)): every axis-angle / translation animation in
+# the affected node's subtree loses LOOP and is reversed: 0x8007B544 tests +0x110, the speed (0x80006EB4 writes it there; the
+# time is +0x114), and gives a node that plays forwards -1.0. So at track load the doors run backwards from time 0 and stand
+# at their first key. There they leave one of the twin tunnels open, at the last key the other one. The handler 0x8007D1F8
+# reverses them on an activation more than 3.0 s after the previous one; they take 3.27 s to change over. Written at rest =
+# the state every pod meets until then [A state].
 # 312 (Malastare falling pillar, set-up 0x8007D944 -> 0x8007B544(node, 0x10000010, 0, 1.0)): every axis-angle / translation
 # animation in the affected node's subtree loses ENABLED (0x10000000, SW_RACER_RE ANIMATION_ENABLED) and LOOP (0x10) at track
 # load, so the node stands at rest (key 0 = the node matrix) although its file flags say ENABLED | LOOP. The handler
 # 0x8007D248 (trigger flag 0x20 = local player only, set by the set-up; one-shot) sets ENABLED again at speed 0.6 (the pillar
 # falls once in 1.57 / 0.6 = 2.6 s and stays down) plus a camera shake ('cMan' 'Shak'). Written at rest = the state every pod
 # meets until the local player reaches the trigger [A state, flag: the fall is not reproduced].
-TRIGGER_STOPS_AT_LOAD = (312,)
+# 105 (Andobi Mountain Run glacier) is set up and fired the same way (PC 0x47D380 / 0x47CE60: one case for both).
+TRIGGER_STOPS_AT_LOAD = (105, 307, 312)
 ANIM_AXIS_ANGLE = 0x8
 ANIM_TRANSLATION = 0x9
 
@@ -63,11 +64,7 @@ def trigger_poses(M, triggers):
         off0 = int(tr['affected_node'], 16) if isinstance(tr['affected_node'], str) else int(tr['affected_node'])
         if M.nodes.get(off0) is None:
             continue
-        offs = [off0]
-        if tr['type'] in TRIGGER_POSES_SUBTREE:
-            offs = [nn['off'] for nn, _, _ in M.walk(M.nodes[off0], 'all')]
-        for off in offs:
-            _pose_one(M, tr, off, by_target, poses, rep)
+        _pose_one(M, tr, off0, by_target, poses, rep)
     return poses, rep
 
 
@@ -264,6 +261,27 @@ def looping_collision_nodes(C, M, stopped=()):
     return out
 
 
+def picture_nodes(M, off):
+    """The N64 keeps the picture of some moving objects apart from their collision, in a second node at the same place with the same keys
+    (the machines on Spice Mine Run and Zugga Challenge, the sandcrawler on Boonta Classic). -> that node and the looping nodes inside it,
+    parents first; [] when node `off` has no such twin."""
+    def tracks(o):
+        return sorted(((a['type'], a['times'], a['values']) for a in M.anims
+                       if a['target'] == o and a['type'] in (ANIM_AXIS_ANGLE, ANIM_TRANSLATION) and a['values']), key=lambda t: t[0])
+    loops = {a['target'] for a in M.anims if a['type'] in (ANIM_AXIS_ANGLE, ANIM_TRANSLATION) and a['flags'] & 0x10000000 and a['flags'] & 0x10}
+    mine, W = tracks(off), node_world(M, off)
+    for twin in sorted(o for o in loops if o in M.nodes and o != off):
+        t = tracks(twin)
+        if len(t) != len(mine) or any(p[0] != q[0] or len(p[1]) != len(q[1]) or not np.allclose(p[1], q[1]) or not np.allclose(p[2], q[2], atol=1e-3)
+                                      for p, q in zip(mine, t)):
+            continue
+        Wt = node_world(M, twin)
+        inside = [n for n, _, _ in M.walk(M.nodes[twin], 'all')]
+        if Wt is not None and np.allclose(Wt, W, atol=0.01) and any(m['dl_ptr'] for n in inside for m in n['meshes']):
+            return [n['off'] for n in inside if n['off'] in loops]
+    return []
+
+
 def motion_frames(M, off, step=0.5, source_keys=False):
     """[(t, A)] over the node's own animation: A = row-vector 4x4 taking a rest-pose world point to its posed world
     position at time t (N64 slerp / linear interpolation, _pose_at). Duration = the longest key time."""
@@ -273,7 +291,10 @@ def motion_frames(M, off, step=0.5, source_keys=False):
         return [], 0.0
     loop = max(a['times'][-1] for a in anims if a['times'])
     Wparent = np.linalg.inv(M.local_matrix(M.nodes[off])) @ Wr
-    ts = sorted({0.0, loop, *(t for a in anims for t in a['times'])}) if source_keys else list(np.arange(0.0, loop, step)) + [loop]
+    if source_keys:
+        ts = sorted({0.0, loop, *(t for a in anims for t in a['times'])})
+    else:                                     # a last step that lands on the end (1.6 s in steps of 0.1) is the end itself
+        ts = [t for t in np.arange(0.0, loop, step) if loop - t > step * 1e-3] + [loop]
     out = []
     for t in ts:
         L = _pose_at(M, M.nodes[off], anims, float(t)) if t < loop else _pose_at(M, M.nodes[off], anims, float(loop) - 1e-6)

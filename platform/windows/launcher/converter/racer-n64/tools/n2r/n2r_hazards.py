@@ -24,10 +24,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 import n2r_space  # noqa: E402
 
 BS = chr(92)
-ROW_TYPES = {104: 'ExplodePod', 102: 'BreakObject', 306: 'Earthquake', 101: 'AnimationToggle', 307: 'AnimationToggle', 312: 'AnimationPlay', 314: 'AnimationPlay'}
+ROW_TYPES = {104: 'ExplodePod', 102: 'BreakObject', 213: 'Earthquake', 306: 'Earthquake', 101: 'AnimationToggle', 307: 'AnimationToggle',
+             105: 'AnimationPlay', 312: 'AnimationPlay', 314: 'AnimationPlay'}
 # trigger flags the N64 load set-up adds (0x8007D3A0..0x8007D9F0): 312 falling pillar 0x8007D95C and 314 methane 0x8007D988
-# set 0x20 (local player only)
-SETUP_FLAGS = {306: 0x24, 312: 0x20, 314: 0x20}
+# set 0x20 (local player only); 105 glacier shares the pillar's set-up and handler; 213 earthquake shortcut (a rock in the way of a
+# shortcut) shares the 306 earthquake's, without the 50 % draw that puts 306 off to lap 3 (PC 0x47D380 / 0x47CE60)
+SETUP_FLAGS = {105: 0x20, 213: 0x24, 306: 0x24, 312: 0x20, 314: 0x20}
 FX_MODEL = {7: 293}                            # planet index -> FX slot 0 model the 314 handler shows (Malastare: 0x125 = 293,
                                                # planet set-up 0x8007E7A4; 0x8007CC48 moves it to the marker and starts it)
 # N64 values written as the port keys (n64-hazards-spec.md 9; distances x track scale)
@@ -89,7 +91,7 @@ def asteroid_impact_wave():
 
 
 def stem_of(code, off, kind):
-    return '%s_%s_%05x' % (code, {102: 'ast', 101: 'door', 306: 'collapse', 307: 'panel', 312: 'pillar', 314: 'meth'}.get(kind, 'anim'), off)
+    return '%s_%s_%05x' % (code, {102: 'ast', 101: 'door', 105: 'glacier', 213: 'collapse', 306: 'collapse', 307: 'panel', 312: 'pillar', 314: 'meth'}.get(kind, 'anim'), off)
 
 
 def perm_matrix(X):
@@ -483,10 +485,22 @@ class Plan:
         if conv.model == 135:
             for off in (0x898, 0x2210, 0x39b8):
                 animated_nodes[off] = 'flyby'
+        # 304 tram (Aquilaris): no collision, runs along its line from load [flag: the first pod at the trigger starts the
+        # line over, PC 0x47CE60; not reproduced]
+        for t in conv.D['triggers']['triggers']:
+            if t['type'] == 304 and t.get('affected_node'):
+                animated_nodes[int(t['affected_node'], 16)] = 'flyby'
+        # a moving collision whose picture is a node of its own: the picture moves along, with what turns inside it
+        def pictured(off):
+            return any('mesh_%06x' % m in names for m in C.subtree_meshes(off))
+        for off in [o for o, kind in animated_nodes.items() if kind == 'loop' and not pictured(o)]:
+            twins = [o for o in n2r_anim.picture_nodes(self.M, off) if pictured(o)]
+            for o in twins:
+                animated_nodes.setdefault(o, 'flyby')
+            if not twins:
+                self.collision_only.append('0x%x' % off)
         for off, kind in sorted(animated_nodes.items(), key=lambda kv: (str(kv[1]), kv[0])):
             ms = set(C.subtree_meshes(off))
-            if kind == 'loop' and not any('mesh_%06x' % m in names for m in ms):
-                self.collision_only.append('0x%x' % off)
             self.rows.append(dict(stem=stem_of(code, off, kind), node=off, kind=kind, meshes=ms))
         # Independent loop clocks may be nested in the source hierarchy. Only the
         # innermost row owns a mesh; its ancestor still contributes its transform.
@@ -519,7 +533,7 @@ class Plan:
             if t['type'] == 314 and t.get('affected_node') and FX_MODEL.get(planet) is not None:
                 off = int(t['affected_node'], 16)
                 self.fx_rows.append(dict(stem=stem_of(code, off, 314), node=off, kind=314, model=FX_MODEL[planet], meshes=set()))
-            if t['type'] == 306:
+            if t['type'] in (213, 306) and not any(r['kind'] == 'splash' and r['node'] == int(t['affected_node'], 16) for r in self.fx_rows):
                 off = int(t['affected_node'], 16)
                 # 80083D80 returns the first mesh's transformed bounding endpoints.
                 node, world, _ = next((n,w,p) for n,w,p in self.M.walk(self.M.nodes[off], 'all') if n['meshes'])
@@ -536,6 +550,10 @@ class Plan:
                 off=int(t['affected_node'],16)
                 self.fx_rows.append(dict(stem='%s_fish_%05x' % (code,off), node=off, kind=308,
                                          model=151, marker=n2r_anim.node_world(self.M,off), meshes=set()))
+            # 208: the planet's balloon rides on the moving marker node from load on (0x8007E938 loads model 292)
+            if t['type']==208 and planet==0:
+                off=int(t['affected_node'],16)
+                self.fx_rows.append(dict(stem='%s_balloon_%05x' % (code,off), node=off, kind='flyby', model=292, meshes=set()))
         self.debris = None
         if any(t['type'] == 102 for t in self.triggers):
             pm = DEBRIS_MODEL.get(int(conv.D['track']['planet_index']))
@@ -709,7 +727,7 @@ class Plan:
             if r['kind'] in (101, 307, 'loop', 'flyby'):
                 fr, dur = n2r_anim.motion_frames(self.M, r['node'], MOTION_STEP_S, source_keys=not surf or r['kind'] in (307, 'flyby'))
                 looping = r['kind'] != 307  # 101 and fan carry the N64 LOOP flag (0x11000030); the door's toggle clears it at run time (port)
-            elif r['kind'] == 312:
+            elif r['kind'] in (105, 312):
                 # the pillar's own fall (set-up 0x8007D944 clears ENABLED | LOOP; the handler plays it once at 0.6 = Rate)
                 fr, dur = n2r_anim.motion_frames(self.M, r['node'], 0.1)
                 looping = False
@@ -761,7 +779,7 @@ class Plan:
                     owner = [r['stem'] for r in self.rows if mo in r['meshes']]
                     surf += owner          # carried only by an animation row's own mesh: never the static floor (N64: never fires in a race)
             kv = [('Name', 'n64_%d_%s' % (t['type'], t['off'][2:])), ('Zone', str(int(conv.zone_of_points(np.array([c]))[0]))),
-                  ('Position', vec3(c)), ('StartEnabled', 'T'), ('OneTimeOnly', b(t['type'] in (102, 306, 312, 314))), ('NumberOfActions', '1'),
+                  ('Position', vec3(c)), ('StartEnabled', 'T'), ('OneTimeOnly', b(t['type'] in (102, 105, 213, 306, 312, 314))), ('NumberOfActions', '1'),
                   ('N64Volume', 'Plane' if t['type'] in PLANE_TYPES else 'Capsule'), ('N64Direction', vec3(d)),
                   ('N64HalfWidth', '%f' % (t['size_xy'] / 2.0 * X['scale'])), ('N64HalfHeight', '%f' % (t['size_z'] / 2.0 * X['scale'])),
                   ('SurfaceObject', ','.join(surf) if surf else 'none')]
@@ -779,18 +797,21 @@ class Plan:
                 act = [('ActionType', 'ExplodePod'), ('Side', 'Random'), ('Gate', 'Local'),
                        ('AfterDestroy', 'Respawn'), ('RespawnDelay', '%g' % RESPAWN_DELAY_S)]
             elif t['type'] == 102:
-                act = [('ActionType', 'BreakObject'), ('AnimationNameRef', by_node[int(t['affected_node'], 16)]['stem']),
-                       ('ThrustDeceleration', '2.5'), ('DamageTotal', '0.15'), ('DamageBoostScale', '4'), ('DamageHits', '3')]
+                # a gate without an asteroid (Executioner 0x5879C) still slows and damages the pod and shows the debris
+                act = [('ActionType', 'BreakObject')] + ([('AnimationNameRef', by_node[int(t['affected_node'], 16)]['stem'])] if t.get('affected_node') else [])
+                act += [('ThrustDeceleration', '2.5'), ('DamageTotal', '0.15'), ('DamageBoostScale', '4'), ('DamageHits', '3')]
                 if self.debris:
                     act += [('EffectNameRef', self.debris['stem']), ('EffectAhead', '%g' % (12 * S)), ('EffectAiScale', '8'), ('EffectFade', '2')]
                 if self.debris and self.debris['model'] == 291:
                     act += [('EffectLifetime', '1'), ('Filename', 'sound' + BS + 'n64_39.wav')]
                 act += [('Pitch', '0.25'), ('PitchRandom', '0.15'), ('MinDistance', '%g' % (10 * S)), ('MaxDistance', '%g' % (500 * S))]
-            elif t['type'] == 306:
+            elif t['type'] in (213, 306):
                 off = int(t['affected_node'], 16)
                 act = [('ActionType', 'Earthquake'), ('AnimationNameRef', by_node[off]['stem']),
                        ('EffectNameRef', fx_by_node[off]['stem']), ('FeetPerUnit', '%g' % S)]
-            elif t['type'] == 312:
+                if t['type'] == 213:
+                    act.append(('SecondLapDraw', 'F'))
+            elif t['type'] in (105, 312):
                 act = [('ActionType', 'AnimationPlay'), ('AnimationNameRef', by_node[int(t['affected_node'], 16)]['stem']),
                        ('Rate', '%g' % PILLAR_RATE), ('Show', 'F'), ('N64PillarShakeScale', '%g' % S)]
             elif t['type'] == 314:
@@ -805,11 +826,11 @@ class Plan:
             secs.append(('Trigger%dAction1' % i, act))
         secs.append(('Animations', [('NumberOfAnimations', str(len(rows)))]))
         for i, r in enumerate(rows, 1):
-            active = r['kind'] in (101, 307, 308, 'loop', 'flyby')
+            active = r['kind'] in (101, 308, 'loop', 'flyby')     # 307 rests at its first key until a pod moves it (n2r_anim.py)
             kv = [('AnimationType', 'KeyFramed'), ('ReferenceName', r['stem']), ('MCF', r['stem'] + '.mcf'),
                   ('StartingZone', str(r['zone'])), ('Offset', vec3(r['pivot'])), ('UseLighting', 'F'),
                   ('NumberOfMotions', '1'), ('MotionToPlay1', r['stem']), ('NumberOfSequences', '1'), ('NumberInSequence1', '1'),
-                  ('MotionSequence1', '1'), ('SequenceActive1', b(active)), ('LoopSequence1', b(active and r['kind'] != 307)),
+                  ('MotionSequence1', '1'), ('SequenceActive1', b(active)), ('LoopSequence1', b(active)),
                   ('UseCollision', b(r['kind'] not in ('debris', 314, 308, 'splash') and r.get('collision_faces', 0) > 0))]
             if r.get('parent_stem'):
                 parent = next(j for j, row in enumerate(self.rows, 1) if row['stem'] == r['parent_stem'])

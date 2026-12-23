@@ -80,7 +80,7 @@ def spline_graph(data):
     probs = []
     if len(data) > 65536:
         probs.append('bytes %d' % len(data))
-    if len(nodes) > 256:
+    if len(nodes) > 1024:                     # port: navigationNodeLimit50ET
         probs.append('nodes %d' % len(nodes))
     for n in nodes:
         for k in ('LeftTrackWidth', 'RightTrackWidth', 'SpeedLimit', 'DistanceToFinish'):

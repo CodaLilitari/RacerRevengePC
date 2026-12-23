@@ -45,7 +45,7 @@ SPEED_BIT = 0x4          # ALL gains this bit while speed > 150
 # 0x80060AC0: (planet index, planet track number) -> grid mode; mode -> (ymin, ymax, xmax, xmin) (0x800ADC10 / 0x800ADC20)
 GRID_MODE = {(3, 2): 1, (1, 0): 2}
 GRID_BOUNDS = {1: (-8500.0, 3500.0, 2500.0, -5500.0), 2: (-9300.0, 9000.0, 7500.0, -7500.0)}
-HAZARD_ANIM_TRIGGERS = (101, 102, 306, 307, 312)       # hazards on: their affected nodes become animation rows (n2r_hazards.py)
+HAZARD_ANIM_TRIGGERS = (101, 102, 105, 213, 306, 307, 312)       # hazards on: their affected nodes become animation rows (n2r_hazards.py)
 TRIGGER_CLEARS_SPEED_BIT = (202, 212)       # load set-up (Ando 0x8007E180 path; 212 branch: 0x8007D628 clears flags2 0x4, trigger flag |= 0x2)
 TRIGGER_REMOVES_COLLISION = (100, 102, 103, 202, 212)  # handlers 0x8007C818 (100, 102, 202; 212 via 0x8007D0AC) / 0x8007CEC0 (103): hide + no collision
 # 102 (asteroid, Oovo IV): jump table 0x800ADBE4 entry 2 -> 0x8007CEAC -> jal 0x8007C818, the same handler as 100

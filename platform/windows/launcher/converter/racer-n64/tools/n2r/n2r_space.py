@@ -51,6 +51,23 @@ NATURAL_CODES = {
     'baroo coast': 'nc',
     'dug derby': 'nd',
     'malastare 100': 'nm',
+    'the boonta training course': 'nt',
+    'the boonta classic': 'no',
+    'howler gorge': 'nh',
+    'andobi mountain run': 'na',
+    'ando prime centrum': 'np',
+    'aquilaris classic': 'nq',
+    'sunken city': 'nk',
+    "dethro's revenge": 'ne',
+    'abyss': 'ny',
+    'grabvine gateway': 'ng',
+    'fire mountain rally': 'nf',
+    'inferno': 'ni',
+    'mon gazza speedway': 'nw',
+    'zugga challenge': 'nz',
+    'executioner': 'nx',
+    'the gauntlet': 'nn',
+    "sebulba's legacy": 'nl',
 }
 
 
