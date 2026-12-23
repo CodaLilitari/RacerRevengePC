@@ -391,10 +391,11 @@ class Conv:
         # reaching down into a void (Beedo's: one mesh to N64 z -1105) is not ground
         up = (C.N[:, 2] > 1e-3) | (~C.one_sided & (np.abs(C.N[:, 2]) > 1e-3))
         k = keep & ~fall[C.mesh_of] & up
-        zc = float(C.F[k][:, :, 2].min())
+        S = self.X['scale']                    # N64 heights grow with the course
+        zc = S * float(C.F[k][:, :, 2].min())
         spl = self.D['splines']
-        zs = min(float(n2r_io.segment_curve(spl, p['index'], b, 32)[:, 2].min()) for p in spl['points'] for b in p['next'])
-        zv = min(float(g['P'][..., 2].min()) for g in self.D['geometry'])
+        zs = S * min(float(n2r_io.segment_curve(spl, p['index'], b, 32)[:, 2].min()) for p in spl['points'] for b in p['next'])
+        zv = S * min(float(g['P'][..., 2].min()) for g in self.D['geometry'])
         y0 = float(self.X['offset'][1])
         lowest = y0 + min(zc, zs, zv)
         lift = 0.0
