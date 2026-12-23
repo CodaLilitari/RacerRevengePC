@@ -70,7 +70,7 @@ bool OriginalUiImageBank50KG::load(const OriginalUiImageBankInput50KG& input,D& 
         }
         // PORT EXTENSION (DLC add-on courses): loose members are complete views
         // with port-owned identities, pinned by looseOwner. Bounded count.
-        if(input.looseMembers.size()>64||(!input.looseMembers.empty()&&!input.looseOwner))return fail(d,E::input);
+        if(input.looseMembers.size()>AddonLimits::looseMembers||(!input.looseMembers.empty()&&!input.looseOwner))return fail(d,E::input);
         for(const auto& m:input.looseMembers){
             if(!m.identity||!m.data||!m.size||m.size!=m.identity->bytes)return fail(d,E::input);
             for(const auto& a:input.archives)for(std::size_t i=0;i<a->memberCount();++i)

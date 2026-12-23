@@ -30,6 +30,7 @@ struct OriginalUiImageBankAddonLimits50DL {
     static constexpr std::size_t archives=68;     // = dlc50DL::RegistryLimits::pods
     static constexpr std::size_t members=512;     // = dlc50DL::RegistryLimits::uiEntries
     static constexpr std::size_t sources=archives*8; // distinct add-on images (8 per pod)
+    static constexpr std::size_t looseMembers=128; // a preview and a background for each of dlc50DL::RegistryLimits::courses
 };
 struct OriginalUiImageBankMapping50KG {
     std::uint32_t combinedIndex=0;

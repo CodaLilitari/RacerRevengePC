@@ -1363,6 +1363,10 @@ struct OriginalUiFrontend50KG::Storage {
             m.gpuSamplers=*samplers;
             m.gpu=std::make_shared<MaterialTextureGl50EB>();auto request=cold.textureRequest;
             request.samplers=samplers->data();request.samplerCount=static_cast<std::uint32_t>(samplers->size());
+            // PORT EXTENSION, NOT ORIGINAL (DLC): as in the Rider pool, the add-on courses' previews and
+            // backgrounds get their own allowance (exactly their bytes) on top of the unchanged stock
+            // budget. Without it the Course screen stopped opening at the 17th add-on course.
+            if(m.course)request.maximumGpuBytes+=m.course->addonImageBytes();
             if(m.rider){
                 OriginalUiRiderResidencyDemand50KG demand;
                 if(!renderer||m.rider->prepareEntryResidency(demand,d.rider)!=RiderStatus::ok){result(d,Status::session);return false;}

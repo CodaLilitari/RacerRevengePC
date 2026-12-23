@@ -112,6 +112,8 @@ struct ZeroGravityRacer50ZG {
     bool groundRecenter=false;
     float tilt=0.f;                            // N64 tilt state (-1..1)
     std::uint32_t lineOwner=noSurfaceOwner50ST;
+    bool airborne=false;                       // the racer's own probe saw no ground in its last step
+    std::uint32_t groundOwner=noSurfaceOwner50ST; // static owner under a racer in the air (the N64 ground ray)
     std::uint64_t steps=0,modeStep=0;
     // Flight summary (logs only).
     float minSpeed=0.f,maxAbsRoll=0.f,maxAbsPitch=0.f,minAhead=0.f,maxAhead=0.f;
@@ -224,6 +226,14 @@ public:
             }
             out.groundRecenter=r.groundRecenter;
             out.dt=in.dt;
+        }
+        // The N64 takes the surface from the racer's ground ray (800670CC), which reaches 10,000 units down: a racer in
+        // the air is over the floor far below it. Revenge's own probe ends just under the pod, so a pod that shoots off
+        // an edge over a ZOn floor (the mouth of The Gauntlet's tube) used to pass it without taking off.
+        r.groundOwner=noSurfaceOwner50ST;
+        if(r.airborne&&r.mode!=ZeroGravityMode50ZG::Flight){
+            ZeroGravityLineSample50ZG below{};
+            if(downRay(roadMeshes_,in.position[0],in.position[1]+2.f,in.position[2],below))r.groundOwner=below.owner;
         }
         if(r.mode==ZeroGravityMode50ZG::Normal)return out;
         if(!c.valid){
@@ -359,9 +369,11 @@ public:
         if(before==ZeroGravityMode50ZG::Recover&&done.roadDistance<zeroGLandingDistance50ZG){
             r.groundRecenter=true;
             set(slot,ZeroGravityMode50ZG::Normal,"land",r.lineOwner,rules,done.roadDistance);}
-        // Surface: the line's floor in ZON, the racer's own probe list otherwise.
+        // Surface: the line's floor in ZON, the racer's own probe list otherwise, the floor below it in the air.
         std::uint32_t owner=noSurfaceOwner50ST;std::uint8_t bits=0;
+        r.airborne=!std::isfinite(groundDistance);
         if(before==ZeroGravityMode50ZG::Flight){owner=r.lineOwner;bits=rules.ownerZeroGravity(owner);}
+        else if(r.airborne&&r.groundOwner!=noSurfaceOwner50ST){owner=r.groundOwner;bits=rules.ownerZeroGravity(owner);}
         else bits=rules.collectedZeroGravity(terrain,owner);
         // ZeroGravity is the raw N64 bitfield (1 ZOn, 2 ZOff, 3 both). N64
         // UpdateSurfaceTag order (0x80066C5C, then 0x80066C78): ZOn sets ZON
@@ -381,6 +393,7 @@ public:
         auto& r=racers_[slot];const auto before=r.mode;
         if(r.mode==ZeroGravityMode50ZG::Recover){r.mode=ZeroGravityMode50ZG::Normal;r.modeStep=r.steps;}
         r.groundRecenter=false;r.pitchTarget=0.f;r.pitchRate=0.f;zeroGravityPublishedMode50ZG[slot]=r.mode;
+        r.airborne=false;r.groundOwner=noSurfaceOwner50ST;
         std::cerr<<"zero_gravity reset slot="<<slot<<" step="<<r.steps<<" mode_from="<<name(before)
             <<" mode_to="<<name(r.mode)<<'\n';
     }
