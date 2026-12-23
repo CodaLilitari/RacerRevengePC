@@ -122,14 +122,14 @@ int OriginalUiCourseAddonImages50DL::image(const std::string& path,bool backgrou
 }
 bool loadOriginalUiCourseAddonImages50DL(const std::vector<OriginalUiCourseAddonImageRequest50DL>& requests,
  std::shared_ptr<OriginalUiCourseAddonImages50DL>& out,std::string& why)noexcept{
- // PORT EXTENSION, NOT ORIGINAL BEHAVIOUR: see the header. Bounded: at most 64
- // files, each at most 4 MiB (a background exactly 287772 bytes).
+ // PORT EXTENSION, NOT ORIGINAL BEHAVIOUR: see the header. Bounded: at most as many
+ // files as the image bank takes, each at most 4 MiB (a background exactly 287772 bytes).
  out.reset();why.clear();
  try{
   auto next=std::make_shared<OriginalUiCourseAddonImages50DL>();std::vector<assets::OriginalUiImageSource50KG> sources;
   for(const auto& r:requests){
    if(r.path.empty()||next->image(r.path,r.background)>=0)continue;
-   if(next->files.size()==64){why="more than 64 add-on course images";return false;}
+   if(next->files.size()==assets::OriginalUiImageBankAddonLimits50DL::looseMembers){why="more than 128 add-on course images";return false;}
    auto f=std::make_unique<OriginalUiCourseAddonImages50DL::File>();f->path=r.path;f->background=r.background;f->templateModel=r.templateModel;
    const auto host=rr::assets::dlc50DL::host(std::filesystem::path(r.path)); // admitted dlc:/ file; throws when it changed after startup
    std::ifstream file(host,std::ios::binary|std::ios::ate);
@@ -161,6 +161,12 @@ bool OriginalUiCourseDrawContribution50KG::setAddonImages(std::shared_ptr<const 
  if(!storage_||storage_->bank||storage_->bankPrepared)return false;storage_->addon=std::move(images);return true;
 }
 bool OriginalUiCourseDrawContribution50KG::addonImagesAdmitted()const noexcept{return storage_&&storage_->addonAdmitted;}
+std::size_t OriginalUiCourseDrawContribution50KG::addonImageBytes()const noexcept{
+ std::size_t total=0;if(!addonImagesAdmitted()||!storage_->bankPrepared)return total;
+ const auto* textures=storage_->bank->images()->textures();
+ for(std::uint32_t i=0;i<storage_->addon->files.size();++i)if(const auto* t=textures->texture(storage_->mapped(2,i)))total+=t->texture.rgba.size();
+ return total;
+}
 void OriginalUiCourseDrawContribution50KG::setAddonFrame(OriginalUiCourseAddonFrame50DL* frame)noexcept{if(storage_)storage_->frame=frame;}
 bool OriginalUiCourseDrawContribution50KG::prepareBank(D& d)noexcept{
  d={};if(!storage_||storage_->bank)return fail(d,E::phase);auto& s=*storage_;

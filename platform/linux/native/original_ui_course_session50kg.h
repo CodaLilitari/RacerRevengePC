@@ -108,6 +108,7 @@ public:
     OriginalUiCourseSessionStatus50KG prepareBank(OriginalUiCourseSessionDiagnostic50KG&)noexcept;
     std::shared_ptr<const assets::OriginalUiImageBank50KG> bank()const noexcept;
     const std::vector<MaterialTextureSampler50EB>* samplers()const noexcept;
+    std::size_t addonImageBytes()const noexcept; // PORT EXTENSION (DLC): the add-on courses' share of the bank
     OriginalUiCourseSessionStatus50KG bindPublishedBank(std::shared_ptr<const MaterialTextureGl50EB>,OriginalUiCourseSessionDiagnostic50KG&)noexcept;
     const OriginalUiNativeDraw50KG* draw()const noexcept;
     OriginalUiCourseSessionSnapshot50KG snapshot()const noexcept;

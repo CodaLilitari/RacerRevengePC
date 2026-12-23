@@ -59,6 +59,8 @@ public:
  // cannot take them, prepareBank builds the stock bank and addonImagesAdmitted() is false.
  bool setAddonImages(std::shared_ptr<const OriginalUiCourseAddonImages50DL>)noexcept;
  bool addonImagesAdmitted()const noexcept;
+ // RGBA bytes of the add-on images in the prepared bank; 0 when it has none.
+ std::size_t addonImageBytes()const noexcept;
  // Per frame, set before begin and cleared after finish (or a failed frame).
  void setAddonFrame(OriginalUiCourseAddonFrame50DL*)noexcept;
  std::shared_ptr<const assets::OriginalUiImageBank50KG> bank()const noexcept;

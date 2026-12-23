@@ -1013,6 +1013,7 @@ S OriginalUiCourseSession50KG::prepareBank(D& d)noexcept{
 }
 std::shared_ptr<const assets::OriginalUiImageBank50KG> OriginalUiCourseSession50KG::bank()const noexcept{return storage_?storage_->collector.bank():nullptr;}
 const std::vector<MaterialTextureSampler50EB>* OriginalUiCourseSession50KG::samplers()const noexcept{return storage_?storage_->collector.samplers():nullptr;}
+std::size_t OriginalUiCourseSession50KG::addonImageBytes()const noexcept{return storage_?storage_->collector.addonImageBytes():0;}
 S OriginalUiCourseSession50KG::bindPublishedBank(std::shared_ptr<const MaterialTextureGl50EB> gpu,D& d)noexcept{
     d={};if(!storage_)return result(d,S::notBound);storage_->cpuDrain();if(!storage_->collector.bindPublishedBank(std::move(gpu),d.draw))return result(d,S::draw);
     storage_->published=true;return result(d,S::ok);
