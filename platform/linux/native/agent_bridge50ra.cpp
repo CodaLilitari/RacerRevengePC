@@ -641,7 +641,10 @@ private:
             j.open('{').key("name").string(name(int(i))).key("place").whole(other.place).key("laps_done").whole(p.laps);
             if(lineHeld)j.key("gap_ft").real(double(p.laps)*lineLength_-toFinish(p)-mine,0);
             j.key("ahead_ft").real(along(dx,dz),0).key("right_ft").real(side(dx,dz),0).key("speed_mph").real(mph(p.speed),0)
-                .key("damage").real(std::max(p.damageLeft,p.damageRight),2);
+                .key("damage").real(std::max(p.damageLeft,p.damageRight),2)
+                .key("position").open('[').real(p.position[0],0).real(p.position[1],0).real(p.position[2],0).close(']')
+                .key("forward").open('[').real(p.forward[0],2).real(p.forward[1],2).real(p.forward[2],2).close(']')
+                .key("node").whole(p.lineNode);
             if(other.wrecked)j.key("wrecked").flag(true);
             if(other.finished)j.key("finished").flag(true);
             j.close('}');
