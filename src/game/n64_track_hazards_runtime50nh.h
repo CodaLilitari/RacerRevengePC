@@ -317,6 +317,8 @@ public:
         explosionPhase_[slot].respawn();
         r = {}; placement_[slot] = true; prevValid_[slot] = false;
     }
+    // Ask for that placement of a racer in one piece (n64_held_pilot50hp.h).
+    void place(std::size_t slot) noexcept { if (slot < L::slots) placement_[slot] = true; }
     bool takePlacement(std::size_t slot) noexcept {
         if (slot >= L::slots || !placement_[slot]) return false;
         placement_[slot] = false; prevValid_[slot] = false; return true;

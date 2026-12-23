@@ -30,6 +30,8 @@
 #include "../../src/game/native_surface_traction50st.h"
 #include "../../src/game/native_zero_gravity50zg.h"
 #include "../../src/game/n64_track_hazards_runtime50nh.h"
+#include "../../src/game/n64_airborne_gravity50ag.h"
+#include "../../src/game/n64_held_pilot50hp.h"
 #include "../../src/game/native_destroyed_racers50pd.h"
 #include "../../src/game/vehicle_frame_surface50st.h"
 #include <algorithm>
@@ -636,6 +638,14 @@ bool Context::advancePhysics(std::size_t actualRacerSlot,Part part,float liveSub
   const auto main190=static_cast<std::uint32_t>(x.bindings.lifecycle.main190);
   if(main190<s.sceneNodeCount){const auto& w=s.nodes[main190].world100.v;hz.forward[0]=w[8];hz.forward[1]=w[9];hz.forward[2]=w[10];}
   rr::game::n64HazardRuntime50NH.afterStep(hz);
+ }
+ // PORT EXTENSION, NOT ORIGINAL (n64_held_pilot50hp.h): a pilot who is held on a
+ // course from the N64 is put back. Inert without that course's airborne gravity.
+ if(rr::game::n64AirborneGravity50AG.authored){
+  const bool limping=actualRacerSlot<rr::game::nativeDestroyedRacers50PD.size()&&rr::game::nativeDestroyedRacers50PD[actualRacerSlot].limping;
+  const bool startLine=!lapContinuity.state.vehicleCC8&&navigationProgress.reset.vehicleC80==1u;
+  if(rr::game::n64HeldPilot50HP.step(actualRacerSlot,s.fields.vehicle58!=0u&&!s.bodies.main.vehicleState40&&!limping&&!startLine,
+      s.bodies.main.components.root.body.position.v,s.bodies.main.frameFactor))rr::game::n64HazardRuntime50NH.place(actualRacerSlot);
  }
  if(rr::platform::agent_bridge50RA::active())
   agent_state50RA::publishPod(actualRacerSlot,s,x.bindings,boostState,lapContinuity,navigationProgress);
